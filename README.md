@@ -37,6 +37,27 @@ estadísticas de fútbol que consulta sobre la marcha.
 
 ---
 
+## Así se ve
+
+### El debate en el bar
+
+Le hacés una pregunta a Manolo, el barman, y Josep y Paco se acercan a la
+barra a discutirla. A la derecha queda el historial de la tertulia.
+
+![Josep y Paco debatiendo quién tiene mejor cantera en la simulación del bar](docs/images/simulacion-debate.png)
+
+### La vida en el bar
+
+Mientras nadie pregunta, cada personaje hace lo suyo.
+
+![El bar con Josep, Paco, el barman, la señora de limpieza y un parroquiano](docs/images/simulacion-bar.png)
+
+### El debate en la terminal
+
+![Salida del comando ask con las respuestas de Paco y Josep](docs/images/cli-debate.png)
+
+---
+
 ## Para devs (la parte técnica)
 
 ### Quickstart
