@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Clásico Debate · Arquitectura de un sistema multiagente</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
+<link rel="stylesheet" href="presentacion/deck.css">
+</head>
+<body>
+<div class="deck"><div class="stage">
+
+<div class="chrome">
+  <div class="act"><i></i><span></span></div>
+  <div class="score"><span class="sh barca">JOSEP</span><b class="mono"><span id="num">01</span><em>/</em><span id="tot">20</span></b><span class="sh madrid">PACO</span></div>
+  <div class="progress"></div>
+</div>
+
+<!-- 1 -->
+<section class="slide cover" data-act="0" data-steps="1" data-title="Portada">
+  <div class="col">
+    <div class="k">Sistema multiagente · LangGraph · MCP · Pygame</div>
+    <h1 class="hero"><span class="blaugrana">El Clásico</span><br><span class="blanco">Debate</span></h1>
+    <p class="lead">Dos hinchas con IA que jamás se ponen de acuerdo sobre fútbol: hablan, se mueven por un bar y publican sus peleas en redes sociales.</p>
+    <p class="by mono">github.com/carlosDAC2020/agent_discusion</p>
+  </div>
+  <div class="versus">
+    <div class="crest barca"><span>J</span></div>
+    <div class="vs" data-step="1">VS</div>
+    <div class="crest madrid"><span>P</span></div>
+  </div>
+  <aside class="notes">Presenta la idea en una frase: dos agentes de IA, uno culé y uno madridista, que debaten sobre fútbol. Hoy veremos cómo está armado por dentro.</aside>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-act="0" data-steps="3" data-title="La historia">
+  <h2 class="t">Un bar, dos parroquianos y una pregunta</h2>
+  <p class="lead">No hay guion escrito: cada respuesta la genera un modelo de lenguaje en el momento.</p>
+  <div class="duo">
+    <div class="card player barca" data-step="1">
+      <div class="k">Dorsal culé</div><h3>Josep</h3>
+      <ul><li>Orgullo: La Masia y «Més que un club»</li><li>Mezcla algo de catalán: <i>escolta</i>, <i>collons</i>, <i>seny</i></li><li>Pica con lo que gasta el rival en fichajes</li></ul>
+    </div>
+    <div class="ball" data-step="3"><span>¿Quién tiene mejor cantera?</span></div>
+    <div class="card player madrid" data-step="2">
+      <div class="k">Dorsal merengue</div><h3>Paco</h3>
+      <ul><li>Orgullo: las Copas de Europa y el Bernabéu</li><li>Remata con <i>¡Hala Madrid!</i> o <i>hasta el final</i></li><li>Pica con las quejas arbitrales culés</li></ul>
+    </div>
+  </div>
+  <aside class="notes">Los dos personajes comparten la misma fábrica de agentes. Lo único que cambia es el prompt de sistema.</aside>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-act="0" data-steps="4" data-title="Cuatro canchas">
+  <h2 class="t">Un mismo debate, cuatro canchas</h2>
+  <p class="lead">El orquestador es el mismo; cambia dónde se ve.</p>
+  <div class="grid4">
+    <div class="card feat" data-step="1"><div class="ico">&gt;_</div><h3>Terminal</h3><p>Una pregunta o chat continuo, con respuestas en vivo token a token.</p><code>python main.py ask "…"</code></div>
+    <div class="card feat" data-step="2"><div class="ico">✈</div><h3>Telegram</h3><p>Josep y Paco son bots distintos en un grupo. Cualquiera lanza un debate.</p><code>/debate &lt;pregunta&gt;</code></div>
+    <div class="card feat" data-step="3"><div class="ico">r/</div><h3>Reddit</h3><p>Un post con la pregunta y un hilo de comentarios, turno por turno.</p><code>--publish-to reddit</code></div>
+    <div class="card feat" data-step="4"><div class="ico">▦</div><h3>Bar 2.5D</h3><p>Pixel art en Pygame: caminan, se sientan, debaten y pueden hablar con voz.</p><code>python main.py sim</code></div>
+  </div>
+  <aside class="notes">La clave de diseño: separar la generación del debate de su presentación.</aside>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-act="1" data-steps="4" data-title="La alineación">
+  <h2 class="t">La alineación: arquitectura en capas</h2>
+  <p class="lead">Cada paquete de <span class="mono">src/</span> tiene una sola responsabilidad.</p>
+  <div class="pitch">
+    <div class="line" data-step="1"><div class="k">Delantera · entrada y salida</div><div class="row"><div class="pos"><b>cli/</b><span>Typer + Rich</span></div><div class="pos"><b>simulation/</b><span>Pygame · BDI · A* · TTS</span></div><div class="pos"><b>social/</b><span>Telegram · Reddit</span></div></div></div>
+    <div class="line" data-step="2"><div class="k">Mediocampo · reparte el juego</div><div class="row"><div class="pos wide"><b>orchestrator/</b><span>Grafo de estados en LangGraph: turnos, contexto y fin del debate</span></div></div></div>
+    <div class="line" data-step="3"><div class="k">Defensa · argumenta</div><div class="row"><div class="pos barca"><b>agents/ · Josep</b><span>Agente ReAct</span></div><div class="pos madrid"><b>agents/ · Paco</b><span>Agente ReAct</span></div></div></div>
+    <div class="line" data-step="4"><div class="k">Portería · los datos</div><div class="row"><div class="pos wide"><b>mcp_server/</b><span>Herramientas de fútbol por el protocolo MCP (stdio)</span></div></div></div>
+  </div>
+  <aside class="notes">config/ es transversal: lee el .env y define modelo, modos y estilos.</aside>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-act="1" data-steps="5" data-title="Recorrido de una pregunta">
+  <h2 class="t">El recorrido de una pregunta</h2>
+  <p class="lead">Del teclado al marcador final, en cinco pases.</p>
+  <ol class="flow">
+    <li data-step="1"><b>1</b><h3>Pregunta</h3><p>Llega por la terminal, por Telegram o desde la barra del bar.</p></li>
+    <li data-step="2"><b>2</b><h3>Sorteo</h3><p><span class="mono">initial_state()</span> baraja quién habla primero.</p></li>
+    <li data-step="3"><b>3</b><h3>Turno</h3><p>El agente razona y, en modo MCP, consulta herramientas antes de responder.</p></li>
+    <li data-step="4"><b>4</b><h3>Réplica</h3><p>El rival recibe el historial y el último golpe, y contesta.</p></li>
+    <li data-step="5"><b>5</b><h3>Final</h3><p>Al completar las rondas termina; en el CLI se puede exportar o publicar.</p></li>
+  </ol>
+  <aside class="notes">El export admite .txt o .json. La publicación ocurre al terminar el debate.</aside>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-act="1" data-steps="0" data-title="El orquestador">
+  <h2 class="t">El árbitro: un grafo en LangGraph</h2>
+  <p class="lead">Dos nodos, un sorteo y un enrutador que alterna hasta agotar los turnos. Pruébalo.</p>
+  <div class="split">
+    <svg id="graph" viewBox="0 0 1000 560" class="viz">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g class="edges">
+        <path id="e-sb" d="M140 230 Q200 112 338 112"/><path id="e-sm" d="M140 330 Q200 448 338 448"/>
+        <path id="e-bm" d="M420 165 L420 393"/><path id="e-mb" d="M500 395 L500 167"/>
+        <path id="e-be" d="M580 112 Q790 112 862 228"/><path id="e-me" d="M580 448 Q790 448 862 332"/>
+      </g>
+      <g id="n-start" class="node"><circle cx="110" cy="280" r="58"/><text x="110" y="288">START</text></g>
+      <g id="n-barcelona" class="node barca"><rect x="340" y="60" width="240" height="104" rx="18"/><text x="460" y="108">barcelona</text><text x="460" y="140" class="sub">Josep</text></g>
+      <g id="n-real_madrid" class="node madrid"><rect x="340" y="396" width="240" height="104" rx="18"/><text x="460" y="444">real_madrid</text><text x="460" y="476" class="sub">Paco</text></g>
+      <g id="n-end" class="node"><circle cx="880" cy="280" r="52"/><text x="880" y="288">END</text></g>
+    </svg>
+    <div class="panel">
+      <div class="k">Rondas</div>
+      <div class="btns" id="rounds"><button data-r="1">1</button><button data-r="2" class="on">2</button><button data-r="3">3</button><button data-r="4">4</button></div>
+      <button class="go" id="play">⚽ Sortear y jugar</button>
+      <div class="k">Turnos</div>
+      <div id="turns" class="turns"></div>
+      <p class="hint mono">max_turns = rondas × 2</p>
+    </div>
+  </div>
+  <aside class="notes">Por defecto el CLI usa 2 rondas en estilo debate y 1 en estilo answer. La simulación usa 4 rondas, es decir 8 turnos.</aside>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-act="1" data-steps="1" data-title="Qué ve cada agente">
+  <h2 class="t">Lo que escucha cada uno antes de hablar</h2>
+  <p class="lead">El orquestador arma el contexto del turno. El estilo decide si hay réplica.</p>
+  <div class="btns" id="styles"><button data-s="debate" class="on">estilo: debate</button><button data-s="answer">estilo: answer</button></div>
+  <pre class="code" id="ctx"></pre>
+  <p class="foot" data-step="1">Si el modelo devuelve texto vacío o falla, el turno se <b>reintenta una vez</b> antes de rendirse.</p>
+  <aside class="notes">En los dos últimos turnos de un debate de más de dos turnos se agrega la instrucción de cierre y conclusiones.</aside>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-act="2" data-steps="4" data-title="Agentes ReAct">
+  <h2 class="t">Agentes reactivos: razona, consulta, responde</h2>
+  <p class="lead">Ambos salen de la misma fábrica: <span class="mono">create_react_agent(model, tools, prompt)</span>.</p>
+  <div class="loop">
+    <div class="card step" data-step="1"><div class="k">Razona</div><p>¿Qué dato necesito para ganar este punto?</p></div>
+    <div class="arrow" data-step="2">→</div>
+    <div class="card step" data-step="2"><div class="k">Actúa</div><p class="mono">get_player_stats(<br>"Lamine Yamal")</p></div>
+    <div class="arrow" data-step="3">→</div>
+    <div class="card step" data-step="3"><div class="k">Observa</div><p class="mono">goles_temporada: 9<br>asistencias_temporada: 12</p></div>
+    <div class="arrow" data-step="4">→</div>
+    <div class="card step" data-step="4"><div class="k">Responde</div><p>Una frase corta, con el dato y a favor de su equipo.</p></div>
+  </div>
+  <div class="formula" data-step="4"><span>prompt final</span> = <em class="c1">personalidad</em> + <em class="c2">modo</em> (knowledge | mcp) + <em class="c3">estilo</em> (answer | debate)</div>
+  <aside class="notes">El modelo se elige con MODEL_PROVIDER (Gemini, Claude o GPT). La temperatura por defecto es 0,9 para variar las pullas; algunos modelos la ignoran.</aside>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-act="2" data-steps="3" data-title="Reglas del vestuario">
+  <h2 class="t">Reglas del vestuario</h2>
+  <p class="lead">La personalidad vive en el prompt de sistema, con límites explícitos.</p>
+  <div class="grid3">
+    <div class="card rule" data-step="1"><div class="big">≤ 20</div><div class="k">palabras por respuesta</div><p>Una frase, dos como mucho. Directo al punto.</p></div>
+    <div class="card rule" data-step="2"><div class="big">0</div><div class="k">cifras inventadas</div><p>La instrucción es consultar las herramientas antes de dar un número, y no cambiar nunca de bando.</p></div>
+    <div class="card rule" data-step="3"><div class="big">⛔</div><div class="k">líneas rojas</div><p>Nada de política ni insultos reales: solo la ironía deportiva de toda la vida.</p></div>
+  </div>
+  <aside class="notes">Son instrucciones al modelo, no validaciones en código.</aside>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-act="2" data-steps="0" data-title="Servidor MCP">
+  <h2 class="t">MCP: el cuerpo técnico que trae los datos</h2>
+  <p class="lead">Ocho herramientas expuestas por <span class="mono">FastMCP("football-stats")</span>. Haz clic y mira qué devuelven.</p>
+  <div class="split tools">
+    <div class="list" id="tools"></div>
+    <pre class="code" id="out"></pre>
+  </div>
+  <div class="source">Salidas del servidor, recortadas. Datos cargados a mano en mcp_server/data.py (temporada 2024-2025); search_web usa Tavily y requiere TAVILY_API_KEY.</div>
+  <aside class="notes">Gracias a MCP se puede cambiar la fuente de datos por una API real sin tocar agentes ni orquestador.</aside>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-act="2" data-steps="2" data-title="En la terminal">
+  <h2 class="t">Partido en la terminal</h2>
+  <p class="lead">Dos perillas cambian el juego: con qué responden y cómo interactúan.</p>
+  <div class="split shot">
+    <img src="images/cli-debate.png" alt="Salida del comando ask con las respuestas de Paco y Josep">
+    <div class="panel">
+      <div class="card opt" data-step="1"><div class="k">--mode</div><p><b>mcp</b>: usa herramientas.<br><b>knowledge</b>: solo lo que sabe el modelo.</p></div>
+      <div class="card opt" data-step="2"><div class="k">--style</div><p><b>debate</b>: se leen y se rebaten.<br><b>answer</b>: contestan sin ver al rival.</p></div>
+    </div>
+  </div>
+  <div class="source">Imagen generada a partir de la salida de una ejecución real, con una ronda.</div>
+  <aside class="notes">También existen --rounds, --export y --publish-to.</aside>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-act="3" data-steps="3" data-title="Redes sociales">
+  <h2 class="t">Fuera del estadio: redes sociales</h2>
+  <p class="lead">Un contrato común, <span class="mono">DebatePublisher.publish(debate)</span>, y un registro por nombre de plataforma.</p>
+  <div class="grid4">
+    <div class="card feat" data-step="1"><span class="tag ok">listo</span><h3>Telegram</h3><p>Tres bots: narrador, Josep y Paco. El listener usa long polling y reacciona a <span class="mono">/debate</span>.</p></div>
+    <div class="card feat" data-step="2"><span class="tag ok">listo</span><h3>Reddit</h3><p>Post inicial y un comentario por turno, encadenados como respuestas con <span class="mono">praw</span>.</p></div>
+    <div class="card feat dim" data-step="3"><span class="tag">en banquillo</span><h3>Discord</h3><p>La clase existe y cumple la interfaz; publicar aún no está implementado.</p></div>
+    <div class="card feat dim" data-step="3"><span class="tag">en banquillo</span><h3>Bluesky</h3><p>Mismo caso: lista para sumarse sin rediseñar nada.</p></div>
+  </div>
+  <p class="foot" data-step="3">Las credenciales se validan <b>antes</b> de llamar al modelo, para no gastar tokens en vano.</p>
+  <aside class="notes">Telegram no deja que un bot responda al mensaje de otro bot, por eso los turnos van por orden de llegada.</aside>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-act="4" data-steps="1" data-title="El bar 2.5D">
+  <h2 class="t">Bienvenidos al Bar El Clásico</h2>
+  <p class="lead">Escena oblicua en Pygame a 60 FPS sobre una grilla de 30 × 20 celdas.</p>
+  <div class="barshot">
+    <img src="images/simulacion-bar.png" alt="El bar con los personajes haciendo vida ambiente">
+    <img src="images/simulacion-debate.png" alt="Josep y Paco debatiendo en la barra" data-step="1">
+  </div>
+  <div class="source">Capturas de la simulación, sin audio. Además de Josep y Paco: Manolo (barman), Doña Carmen (limpieza) y Don Antonio.</div>
+  <aside class="notes">Primera imagen: vida ambiente. Segunda: Manolo recibe la pregunta y los dos se acercan a la barra.</aside>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-act="4" data-steps="0" data-title="Cerebro BDI">
+  <h2 class="t">Qué quiere hacer cada uno: BDI</h2>
+  <p class="lead">Creencias → deseos → intenciones, cuatro veces por segundo. Mueve las necesidades de Josep o Paco.</p>
+  <div class="split bdi">
+    <div class="panel">
+      <div class="btns" id="who"><button data-w="josep" class="on">Josep</button><button data-w="paco">Paco</button></div>
+      <label>Sed <output></output><input type="range" id="thirst" min="0" max="100" value="55"></label>
+      <label>Energía <output></output><input type="range" id="energy" min="0" max="100" value="70"></label>
+      <label>Ganas de charla <output></output><input type="range" id="soc" min="0" max="100" value="40"></label>
+      <div class="verdict" id="verdict"></div>
+    </div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="source">Fórmulas de bdi.py sin cooldowns, con el rival a la vista, a distancia y el diálogo activo. El juego suma duración mínima, umbral de interrupción (0,30) y cooldown de 12 s.</div>
+  <aside class="notes">Esta capa es local, con aleatoriedad sembrada; no llama a ningún modelo.</aside>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-act="4" data-steps="0" data-title="Navegación A*">
+  <h2 class="t">Esquivar mesas: pathfinding A*</h2>
+  <p class="lead">Cuatro direcciones y heurística Manhattan. Haz clic en una celda libre para mandar a Josep.</p>
+  <canvas id="astar" width="1200" height="600"></canvas>
+  <div class="astar-info mono" id="ainfo"></div>
+  <div class="source">Demostración en el navegador con un plano simplificado del bar; el juego usa navigation.py.</div>
+  <aside class="notes">Las celdas sombreadas son las que el algoritmo exploró antes de encontrar la ruta.</aside>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-act="4" data-steps="3" data-title="Sin congelar el juego">
+  <h2 class="t">Pensar sin congelar el partido</h2>
+  <p class="lead">El modelo tarda segundos; el render no puede esperar. Por eso hay hilos y colas.</p>
+  <div class="threads">
+    <div class="lane" data-step="1"><div class="who">Hilo principal<br><span>Pygame</span></div><div class="box">Render a 60 FPS, entrada, BDI y <b>ConversationCoordinator</b></div></div>
+    <div class="lane" data-step="2"><div class="who">DialogueWorker<br><span>asyncio</span></div><div class="box">Corre el grafo de LangGraph y emite eventos: <span class="mono">TURN_STARTED · TEXT_CHUNK · TOOL_STARTED · FINISHED</span></div></div>
+    <div class="lane" data-step="3"><div class="who">AudioWorker<br><span>TTS</span></div><div class="box">Sintetiza voz con Gemini TTS por fragmentos. Voces: Manolo <i>Charon</i>, Josep <i>Orus</i>, Paco <i>Fenrir</i></div></div>
+  </div>
+  <div class="states mono" data-step="3"><span>IDLE</span>→<span>AGENTS_GOING_TO_BAR</span>→<span>MANOLO_ASKING</span>→<span>READY_TO_DEBATE</span>→<span>DEBATE_ACTIVE</span>→<span>DEBATE_FINISHED_HOLD</span></div>
+  <aside class="notes">En la simulación el modo por defecto es knowledge y el estilo debate, con 4 rondas.</aside>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-act="5" data-steps="2" data-title="Jugada real">
+  <h2 class="t">La jugada: un debate real</h2>
+  <p class="lead">«¿Quién tiene mejor cantera?»</p>
+  <div class="chat">
+    <div class="msg madrid" data-step="1"><b>Paco</b><small>↳ consultando las estadísticas del equipo…</small>La Fábrica surte a más profesionales en las grandes ligas europeas que nadie. Formamos campeones para ganar. ¡Hala Madrid!</div>
+    <div class="msg barca" data-step="2"><b>Josep</b><small>↳ consultando las estadísticas del equipo…</small>Escolta, Paco: vosotros exportáis suplentes; La Masia crea Balones de Oro para hacer historia aquí. Més que un club.</div>
+  </div>
+  <div class="source">Texto generado por el modelo en una ejecución real; sus afirmaciones no están verificadas.</div>
+  <aside class="notes">Fíjate en que Josep parte del argumento de Paco para rebatirlo.</aside>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-act="5" data-steps="3" data-title="Calidad y equipo">
+  <h2 class="t">Entrenamiento y plantilla</h2>
+  <p class="lead">Tres devs, paquetes separados y contratos claros entre ellos.</p>
+  <div class="grid3">
+    <div class="card rule" data-step="1"><div class="big">215</div><div class="k">pruebas con pytest</div><p>Sin llamar a modelos ni APIs reales: todo simulado.</p></div>
+    <div class="card rule" data-step="2"><div class="big">CI</div><div class="k">en cada pull request</div><p>Tests, lint con ruff y escaneo de secretos con gitleaks. Commits convencionales.</p></div>
+    <div class="card rule" data-step="3"><div class="big">3</div><div class="k">en la plantilla · fase 2</div><p><b>Harold</b>: redes sociales.<br><b>Jesús</b>: simulación y audio.<br><b>Carlos</b>: personalidad de los agentes.</p></div>
+  </div>
+  <aside class="notes">La fase 1 repartió CLI y orquestador, agentes y servidor MCP.</aside>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-act="5" data-steps="3" data-title="Próxima temporada">
+  <h2 class="t">Próxima temporada</h2>
+  <p class="lead">Lo que todavía queda por jugar.</p>
+  <ul class="next">
+    <li data-step="1"><b>Datos en vivo</b><span>Sustituir la base cargada a mano por una API de fútbol, sin cambiar la interfaz MCP.</span></li>
+    <li data-step="2"><b>Más canchas</b><span>Implementar Discord y Bluesky.</span></li>
+    <li data-step="3"><b>Detalles del bar</b><span>Los emojis del panel de la simulación se ven como cuadritos.</span></li>
+  </ul>
+  <aside class="notes">Cierra invitando a proponer ideas.</aside>
+</section>
+
+<!-- 20 -->
+<section class="slide cover end" data-act="5" data-steps="1" data-title="Pitido final">
+  <div class="col">
+    <div class="k">Pitido final</div>
+    <h1 class="hero"><span class="blaugrana">¿Y tú,</span><br><span class="blanco">de quién eres?</span></h1>
+    <pre class="code" data-step="1">git clone https://github.com/carlosDAC2020/agent_discusion
+pip install -r requirements.txt
+cp .env.example .env      # completa tu API key
+python main.py ask "¿Quién tiene mejor delantera?"</pre>
+    <p class="by"><a href="https://github.com/carlosDAC2020/agent_discusion" target="_blank" rel="noopener">Ver el repositorio →</a></p>
+  </div>
+  <div class="versus"><div class="crest barca"><span>J</span></div><div class="crest madrid"><span>P</span></div></div>
+  <aside class="notes">Si hay tiempo, lanza un debate en vivo con una pregunta del público.</aside>
+</section>
+
+</div>
+<nav class="nav"><button id="prev" aria-label="Anterior">‹</button><button id="next" aria-label="Siguiente">›</button></nav>
+</div>
+
+<div class="overview"></div>
+<div class="help"><div class="card"><h3>Atajos</h3><table>
+<tr><td>→ · espacio</td><td>avanzar</td></tr><tr><td>←</td><td>retroceder</td></tr><tr><td>T</td><td>tema claro u oscuro</td></tr><tr><td>P</td><td>vista de presentador (ventana aparte)</td></tr><tr><td>O</td><td>vista general</td></tr><tr><td>F</td><td>pantalla completa</td></tr><tr><td>B</td><td>pantalla en negro</td></tr><tr><td>?</td><td>esta ayuda</td></tr>
+</table></div></div>
+<div class="blackout"></div>
+<div class="presenter"><div class="k">Presentador · <span id="ptimer" class="mono">00:00</span></div><h2 id="ptitle"></h2><p id="pnotes"></p><p class="mono" id="pnext"></p></div>
+<div class="toast mono">← → navegar · T tema · P presentador · O vista general · ? atajos</div>
+
+<script src="presentacion/data.js"></script>
+<script src="presentacion/deck.js"></script>
+</body>
+</html>

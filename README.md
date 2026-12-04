@@ -39,6 +39,8 @@ estadísticas de fútbol que consulta sobre la marcha.
 
 ## Así se ve
 
+▶ **[Ver la presentación del proyecto](https://carlosdac2020.github.io/agent_discusion/)**: arquitectura, agentes, datos y simulación, con demos interactivas.
+
 ### El debate en el bar
 
 Le hacés una pregunta a Manolo, el barman, y Josep y Paco se acercan a la
