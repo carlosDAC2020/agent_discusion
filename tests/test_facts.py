@@ -1,5 +1,6 @@
 """Pruebas del catalogo de hechos y de la coherencia interna de los datos."""
 
+import asyncio
 import json
 import re
 from collections import Counter
@@ -7,17 +8,32 @@ from datetime import date
 
 import pytest
 
+from src.cli.main import TOOL_FRIENDLY_MESSAGES
 from src.mcp_server import server
 from src.mcp_server.data import (
+    CLASICOS,
+    ENTRENADORES,
     FECHA_CORTE,
+    FINALES_CHAMPIONS,
     HEAD_TO_HEAD,
     INJURIES_AND_SQUAD_STATUS,
+    LEYENDAS,
     PLAYER_ALIASES,
     PLAYER_STATS,
     TEAM_STATS,
     resolve_player_key,
 )
-from src.mcp_server.facts import BARCELONA, HECHOS, NEUTRAL, REAL_MADRID, quien_sale_mejor
+from src.mcp_server.facts import (
+    BARCELONA,
+    HECHOS,
+    NEUTRAL,
+    REAL_MADRID,
+    TEMAS,
+    hechos_de,
+    ids_de,
+    quien_sale_mejor,
+)
+from src.simulation.dialogue import REALISTIC_DEBATE_TOPICS
 
 EQUIPOS = (BARCELONA, REAL_MADRID)
 
@@ -69,9 +85,9 @@ def test_favorece_en_hechos_conocidos(id, esperado):
     assert HECHOS[id].favorece == esperado
 
 
-def test_solo_las_fichas_quedan_pendientes_de_anotar():
-    pendientes = {h.tema for h in HECHOS.values() if h.favorece is None}
-    assert pendientes == {"jugadores"}
+def test_solo_queda_pendiente_de_anotar_lo_que_no_tiene_regla():
+    pendientes = {h.id for h in HECHOS.values() if h.favorece is None}
+    assert pendientes == {*ids_de("jugadores", "fichajes"), "f_0400"}  # f_0400: posesion
     assert {h.favorece for h in HECHOS.values()} == {BARCELONA, REAL_MADRID, NEUTRAL, None}
 
 
@@ -87,8 +103,114 @@ def test_un_agente_nunca_ve_a_quien_favorece():
         server.get_head_to_head(),
         server.get_head_to_head_summary(),
         server.get_trophies_comparison(),
+        *(server.buscar_hechos(t, e) for t in TEMAS for e in (None, *EQUIPOS)),
+        server.buscar_clasicos(),
     ]
     assert "favorece" not in json.dumps(salidas)
+
+
+@pytest.mark.parametrize("tema", [t for t in TEMAS if t != "jugadores"])
+def test_pedir_un_equipo_no_esconde_ni_delata_ninguna_comparacion(tema):
+    completo = server.buscar_hechos(tema)["hechos"]
+    assert completo
+    assert all(server.buscar_hechos(tema, e)["hechos"] == completo for e in EQUIPOS)
+
+
+# Que tema de `buscar_hechos` responde a cada debate del simulador.
+TEMA_POR_DEBATE = dict(
+    zip(
+        REALISTIC_DEBATE_TOPICS,
+        ["plantilla", "estilo", "entrenadores", "cantera", "leyendas", "clasicos", "palmares"],
+        strict=True,
+    )
+)
+
+
+@pytest.mark.parametrize("tema", TEMA_POR_DEBATE.values(), ids=TEMA_POR_DEBATE)
+def test_cada_debate_del_simulador_tiene_hechos_para_los_dos(tema):
+    assert set(EQUIPOS) <= {h.favorece for h in hechos_de(tema)}
+
+
+# --- Herramientas -----------------------------------------------------------
+
+
+def test_buscar_hechos_filtra_jugadores_por_equipo():
+    por_equipo = [{h["id"] for h in server.buscar_hechos("jugadores", e)["hechos"]} for e in EQUIPOS]
+    assert [len(ids) for ids in por_equipo] == [12, 12]
+    assert por_equipo[0] | por_equipo[1] == set(ids_de("jugadores"))
+
+
+@pytest.mark.parametrize(
+    "pedido, tema",
+    [
+        ("Cantera", "cantera"),
+        ("La Masía", "cantera"),
+        ("mejor plantilla actual", "plantilla"),
+        ("Messi vs Cristiano", "leyendas"),
+        ("fútbol de posesión", "estilo"),
+        ("títulos", "palmares"),
+    ],
+)
+def test_buscar_hechos_entiende_variantes_del_tema(pedido, tema):
+    assert server.buscar_hechos(pedido)["tema"] == tema
+
+
+def test_errores_de_busqueda_explican_las_opciones():
+    assert "cantera" in server.buscar_hechos("cocina")["error"]
+    assert "real_madrid" in server.buscar_hechos("palmares", "Sevilla")["error"]
+    assert "supercopa" in server.buscar_clasicos(competicion="amistoso")["error"]
+    assert "AAAA" in server.buscar_clasicos(desde="ayer")["error"]
+
+
+@pytest.mark.parametrize(
+    "filtros, partidos",
+    [
+        ({}, 60),
+        ({"competicion": "LaLiga"}, 36),
+        ({"competicion": "Copa del Rey"}, 11),
+        ({"competicion": "supercopa"}, 11),
+        ({"competicion": "Liga de Campeones"}, 2),
+        ({"desde": "2011", "hasta": "2011"}, 7),
+        ({"desde": "2011-04", "hasta": "2011-04"}, 3),
+        ({"desde": "2025-05-11", "hasta": "2025-05-11"}, 1),
+        ({"desde": "2026-07"}, 0),
+    ],
+)
+def test_buscar_clasicos_filtra(filtros, partidos):
+    respuesta = server.buscar_clasicos(**filtros)
+    balance = respuesta["balance"]
+    assert len(respuesta["hechos"]) == balance["partidos"] == partidos
+    assert balance["victorias_barcelona"] + balance["victorias_real_madrid"] + balance["empates"] == partidos
+
+
+def test_los_ids_de_cada_herramienta_existen_y_coinciden_con_lo_que_muestra():
+    trofeos = server.get_trophies_comparison()
+    comparados = [v for v in trofeos.values() if isinstance(v, dict)]
+    assert [HECHOS[id].valor for id in trofeos["hechos"]] == [{e: c[e] for e in EQUIPOS} for c in comparados]
+
+    h2h = server.get_head_to_head()
+    partidos = [HECHOS[id].valor for id in h2h["hechos"] if HECHOS[id].tema == "partidos"]
+    assert partidos == h2h["ultimos_10_clasicos"]
+    assert set(server.get_head_to_head_summary()["hechos"]) < set(h2h["hechos"])
+
+    ficha = server.compare_players("Pedri", "Vini")["Vini"]
+    assert [HECHOS[id].valor["dorsal"] for id in ficha["hechos"]] == [ficha["dorsal"]]
+
+
+@pytest.mark.parametrize("equipo", EQUIPOS)
+def test_lo_que_muestra_un_solo_equipo_se_marca_como_parcial(equipo):
+    for respuesta in (server.get_team_stats(equipo), server.get_injuries_or_squad_status(equipo)):
+        assert "hechos" not in respuesta
+        assert set(respuesta["hechos_parciales"]) <= set(HECHOS)
+
+
+def test_la_descripcion_de_buscar_hechos_lista_todos_los_temas():
+    assert all(f"'{tema}'" in server.buscar_hechos.__doc__ for tema in TEMAS)
+
+
+def test_la_cli_tiene_un_mensaje_para_cada_herramienta():
+    herramientas = {t.name for t in asyncio.run(server.mcp.list_tools())}
+    assert herramientas == set(TOOL_FRIENDLY_MESSAGES)
 
 
 # --- Coherencia de los datos ------------------------------------------------
@@ -115,6 +237,37 @@ def test_balance_de_clasicos_coincide_con_la_fuente():
     assert (balance["goles_real_madrid"], balance["goles_barcelona"]) == (444, 441)
     laliga = balance["competiciones"]["laliga"]
     assert laliga["madrid"] + laliga["barcelona"] + laliga["empates"] == 192
+
+
+def test_finales_ganadas_coinciden_con_el_palmares():
+    for equipo in EQUIPOS:
+        assert len(FINALES_CHAMPIONS[equipo]["ganadas"]) == TEAM_STATS[equipo]["titulos_champions"]
+
+
+def test_etapas_de_entrenadores_y_leyendas_dentro_del_palmares():
+    for equipo in EQUIPOS:
+        ganadas = set(FINALES_CHAMPIONS[equipo]["ganadas"])
+        assert set(ENTRENADORES[equipo]["titulos"]["champions"]) <= ganadas
+        assert set(LEYENDAS[equipo]["champions"]) <= ganadas
+
+
+@pytest.mark.parametrize(
+    "id, guardiola, zidane",
+    [
+        ("f_0320", 14, 11),
+        ("f_0322", 1, 3),  # Champions seguidas
+        ("f_0325", 6, 5),  # el sextete de 2009 y los cinco titulos de 2017
+        ("f_0327", 9, 6),  # clasicos ganados, contados desde la lista de partidos
+    ],
+)
+def test_cifras_calculadas_de_entrenadores_coinciden_con_la_fuente(id, guardiola, zidane):
+    assert HECHOS[id].valor == {BARCELONA: guardiola, REAL_MADRID: zidane}
+
+
+def test_clasicos_sin_repetidos_y_ordenados():
+    fechas = [p["fecha"] for p in CLASICOS]
+    assert fechas == sorted(set(fechas), reverse=True)
+    assert all(date.fromisoformat(f) for f in fechas)
 
 
 def test_ultimos_clasicos_ordenados_y_dentro_del_corte():

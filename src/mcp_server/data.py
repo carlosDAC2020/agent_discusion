@@ -26,6 +26,9 @@ FUENTES = {
     "palmares_real_madrid": "https://en.wikipedia.org/wiki/Real_Madrid_CF#Honours",
     "historial_clasicos": "https://www.laliga.com/noticias/estadisticas-real-madrid-barcelona",
     "lista_clasicos": "https://en.wikipedia.org/wiki/List_of_El_Cl%C3%A1sico_matches",
+    "calendario_clasicos": (
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/schedule?season=2025"
+    ),
     "goleadas_clasicos": "https://en.wikipedia.org/wiki/El_Cl%C3%A1sico",
     "jugadores_barcelona": "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/83/roster?season=2025",
     "jugadores_real_madrid": "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/teams/86/roster?season=2025",
@@ -34,6 +37,26 @@ FUENTES = {
         "https://www.sportsmole.co.uk/football/real-madrid/injury-news/injuries-and-suspensions/"
         "valverde-guler-lunin-updates-real-madrid-injury-suspension-news-vs-athletic_597874.html"
         " | https://www.si.com/soccer/real-madrid-injuries-every-player-ruled-out-el-clasico-5-10-26"
+    ),
+    "finales_champions": "https://en.wikipedia.org/wiki/List_of_European_Cup_and_UEFA_Champions_League_finals",
+    "guardiola": "https://en.wikipedia.org/wiki/Pep_Guardiola",
+    "zidane": "https://en.wikipedia.org/wiki/Zinedine_Zidane",
+    "messi_cristiano": "https://en.wikipedia.org/wiki/Messi%E2%80%93Ronaldo_rivalry",
+    "goleadores_clasicos": "https://en.wikipedia.org/wiki/El_Cl%C3%A1sico#Goalscoring",
+    "balon_de_oro": "https://en.wikipedia.org/wiki/Ballon_d%27Or",
+    "messi": "https://en.wikipedia.org/wiki/Lionel_Messi",
+    "cristiano": "https://en.wikipedia.org/wiki/Cristiano_Ronaldo",
+    "cantera_2025_26": "https://football-observatory.com/WeeklyPost529",
+    "cantera_20_temporadas": "https://football-observatory.hflip.co/MonthlyReport99",
+    "fichajes_2025_26": (
+        "https://es.soccerway.com/noticias/10-fichajes-mas-caros-laliga-25-26-podio-real-madrid/EiWmLiPF"
+    ),
+    "fichajes_real_madrid": "https://en.wikipedia.org/wiki/List_of_Real_Madrid_CF_records_and_statistics",
+    "equipo_barcelona": (
+        "https://sports.core.api.espn.com/v2/sports/soccer/leagues/uefa.champions/seasons/2025/types/1/teams/83/statistics"
+    ),
+    "equipo_real_madrid": (
+        "https://sports.core.api.espn.com/v2/sports/soccer/leagues/uefa.champions/seasons/2025/types/1/teams/86/statistics"
     ),
 }
 
@@ -334,7 +357,9 @@ def _partido(fecha: str, local: str, goles_local: int, goles_visitante: int, com
     }
 
 
-_ULTIMOS_CLASICOS = [
+# Todos los clasicos de competicion desde la temporada 2008-09, del mas
+# reciente al mas antiguo. Marcadores contrastados entre las dos fuentes.
+CLASICOS = [
     _partido("2026-05-10", "barcelona", 2, 0, "LaLiga"),
     _partido("2026-01-11", "barcelona", 3, 2, "Supercopa de Espana (final)"),
     _partido("2025-10-26", "real_madrid", 2, 1, "LaLiga"),
@@ -345,6 +370,56 @@ _ULTIMOS_CLASICOS = [
     _partido("2024-04-21", "real_madrid", 3, 2, "LaLiga"),
     _partido("2024-01-14", "real_madrid", 4, 1, "Supercopa de Espana (final)"),
     _partido("2023-10-28", "barcelona", 1, 2, "LaLiga"),
+    _partido("2023-04-05", "barcelona", 0, 4, "Copa del Rey (semifinal, vuelta)"),
+    _partido("2023-03-19", "barcelona", 2, 1, "LaLiga"),
+    _partido("2023-03-02", "real_madrid", 0, 1, "Copa del Rey (semifinal, ida)"),
+    _partido("2023-01-15", "real_madrid", 1, 3, "Supercopa de Espana (final)"),
+    _partido("2022-10-16", "real_madrid", 3, 1, "LaLiga"),
+    _partido("2022-03-20", "real_madrid", 0, 4, "LaLiga"),
+    _partido("2022-01-12", "barcelona", 2, 3, "Supercopa de Espana (semifinal, con prorroga)"),
+    _partido("2021-10-24", "barcelona", 1, 2, "LaLiga"),
+    _partido("2021-04-10", "real_madrid", 2, 1, "LaLiga"),
+    _partido("2020-10-24", "barcelona", 1, 3, "LaLiga"),
+    _partido("2020-03-01", "real_madrid", 2, 0, "LaLiga"),
+    _partido("2019-12-18", "barcelona", 0, 0, "LaLiga"),
+    _partido("2019-03-02", "real_madrid", 0, 1, "LaLiga"),
+    _partido("2019-02-27", "real_madrid", 0, 3, "Copa del Rey (semifinal, vuelta)"),
+    _partido("2019-02-06", "barcelona", 1, 1, "Copa del Rey (semifinal, ida)"),
+    _partido("2018-10-28", "barcelona", 5, 1, "LaLiga"),
+    _partido("2018-05-06", "barcelona", 2, 2, "LaLiga"),
+    _partido("2017-12-23", "real_madrid", 0, 3, "LaLiga"),
+    _partido("2017-08-16", "real_madrid", 2, 0, "Supercopa de Espana (vuelta)"),
+    _partido("2017-08-13", "barcelona", 1, 3, "Supercopa de Espana (ida)"),
+    _partido("2017-04-23", "real_madrid", 2, 3, "LaLiga"),
+    _partido("2016-12-03", "barcelona", 1, 1, "LaLiga"),
+    _partido("2016-04-02", "barcelona", 1, 2, "LaLiga"),
+    _partido("2015-11-21", "real_madrid", 0, 4, "LaLiga"),
+    _partido("2015-03-22", "barcelona", 2, 1, "LaLiga"),
+    _partido("2014-10-25", "real_madrid", 3, 1, "LaLiga"),
+    _partido("2014-04-16", "real_madrid", 2, 1, "Copa del Rey (final)"),
+    _partido("2014-03-23", "real_madrid", 3, 4, "LaLiga"),
+    _partido("2013-10-26", "barcelona", 2, 1, "LaLiga"),
+    _partido("2013-03-02", "real_madrid", 2, 1, "LaLiga"),
+    _partido("2013-02-26", "barcelona", 1, 3, "Copa del Rey (semifinal, vuelta)"),
+    _partido("2013-01-30", "real_madrid", 1, 1, "Copa del Rey (semifinal, ida)"),
+    _partido("2012-10-07", "barcelona", 2, 2, "LaLiga"),
+    _partido("2012-08-29", "real_madrid", 2, 1, "Supercopa de Espana (vuelta)"),
+    _partido("2012-08-23", "barcelona", 3, 2, "Supercopa de Espana (ida)"),
+    _partido("2012-04-21", "barcelona", 1, 2, "LaLiga"),
+    _partido("2012-01-25", "barcelona", 2, 2, "Copa del Rey (cuartos, vuelta)"),
+    _partido("2012-01-18", "real_madrid", 1, 2, "Copa del Rey (cuartos, ida)"),
+    _partido("2011-12-10", "real_madrid", 1, 3, "LaLiga"),
+    _partido("2011-08-17", "barcelona", 3, 2, "Supercopa de Espana (vuelta)"),
+    _partido("2011-08-14", "real_madrid", 2, 2, "Supercopa de Espana (ida)"),
+    _partido("2011-05-03", "barcelona", 1, 1, "Champions League (semifinal, vuelta)"),
+    _partido("2011-04-27", "real_madrid", 0, 2, "Champions League (semifinal, ida)"),
+    _partido("2011-04-20", "real_madrid", 1, 0, "Copa del Rey (final, con prorroga)"),
+    _partido("2011-04-16", "real_madrid", 1, 1, "LaLiga"),
+    _partido("2010-11-29", "barcelona", 5, 0, "LaLiga"),
+    _partido("2010-04-10", "real_madrid", 0, 2, "LaLiga"),
+    _partido("2009-11-29", "barcelona", 1, 0, "LaLiga"),
+    _partido("2009-05-02", "real_madrid", 2, 6, "LaLiga"),
+    _partido("2008-12-13", "barcelona", 2, 0, "LaLiga"),
 ]
 
 # El desglose de LaLiga.com agrupa Copa de la Liga y Copa de la Coronacion
@@ -376,8 +451,8 @@ HEAD_TO_HEAD = {
         "fecha_corte": FECHA_CORTE,
         "fuente": FUENTES["historial_clasicos"],
     },
-    "ultimos_5_clasicos": _ULTIMOS_CLASICOS[:5],
-    "ultimos_10_clasicos": _ULTIMOS_CLASICOS,
+    "ultimos_5_clasicos": CLASICOS[:5],
+    "ultimos_10_clasicos": CLASICOS[:10],
     "hitos_destacados": {
         # Todas las victorias por 5 o mas goles, sin seleccionar.
         "mayores_goleadas_barcelona": [
@@ -400,6 +475,131 @@ HEAD_TO_HEAD = {
     },
     "fecha_corte": FECHA_CORTE,
     "fuente": FUENTES["lista_clasicos"],
+}
+
+
+# =============================================================================
+# FINALES, ENTRENADORES, LEYENDAS, CANTERA, FICHAJES Y ESTILO
+# =============================================================================
+
+# Finales de Copa de Europa / Champions League, por ano en que se jugaron.
+FINALES_CHAMPIONS = {
+    "barcelona": {"ganadas": [1992, 2006, 2009, 2011, 2015], "perdidas": [1961, 1986, 1994]},
+    "real_madrid": {
+        "ganadas": [1956, 1957, 1958, 1959, 1960, 1966, 1998, 2000, 2002, 2014, 2016, 2017, 2018, 2022, 2024],
+        "perdidas": [1962, 1964, 1981],
+    },
+}
+
+# Solo sus etapas en el banquillo del primer equipo. Cada titulo va con el ano
+# en que se gano, para poder contar titulos por ano y seguidos.
+ENTRENADORES = {
+    "barcelona": {
+        "nombre": "Pep Guardiola",
+        "etapas": [("2008-07-01", "2012-06-30")],
+        "partidos": 247,
+        "victorias": 179,
+        "titulos": {
+            "liga": [2009, 2010, 2011],
+            "copa_del_rey": [2009, 2012],
+            "supercopa_espana": [2009, 2010, 2011],
+            "champions": [2009, 2011],
+            "supercopa_europa": [2009, 2011],
+            "mundial_clubes": [2009, 2011],
+        },
+    },
+    "real_madrid": {
+        "nombre": "Zinedine Zidane",
+        "etapas": [("2016-01-04", "2018-05-31"), ("2019-03-11", "2021-06-30")],
+        "partidos": 149 + 114,
+        "victorias": 105 + 69,
+        "titulos": {
+            "liga": [2017, 2020],
+            "copa_del_rey": [],
+            "supercopa_espana": [2017, 2020],
+            "champions": [2016, 2017, 2018],
+            "supercopa_europa": [2016, 2017],
+            "mundial_clubes": [2016, 2017],
+        },
+    },
+}
+
+# Solo partidos oficiales con el Barcelona (2004-2021) y con el Real Madrid
+# (2009-2018). Los Balones de Oro son los que ganaron siendo jugadores del
+# club: no cuentan los de Messi en 2021 y 2023 ni el de Cristiano en 2008.
+LEYENDAS = {
+    "barcelona": {
+        "nombre": "Messi",
+        "partidos": 778,
+        "goles": 672,
+        "partidos_champions": 149,
+        "goles_champions": 120,
+        "goles_clasicos": 26,
+        "goles_clasicos_copa": 0,
+        "balones_de_oro": [2009, 2010, 2011, 2012, 2015, 2019],
+        "champions": [2006, 2009, 2011, 2015],
+    },
+    "real_madrid": {
+        "nombre": "Cristiano",
+        "partidos": 438,
+        "goles": 450,
+        "partidos_champions": 101,
+        "goles_champions": 105,
+        "goles_clasicos": 18,
+        "goles_clasicos_copa": 5,
+        "balones_de_oro": [2013, 2014, 2016, 2017],
+        "champions": [2014, 2016, 2017, 2018],
+    },
+}
+
+# CIES: canterano es quien paso al menos 3 anos en el club entre los 15 y los
+# 21. Grandes ligas: Inglaterra, Espana, Alemania, Italia y Francia.
+CANTERA = {
+    "barcelona": {
+        "en_grandes_ligas_2025_26": 40,
+        "en_grandes_ligas_20_temporadas": 156,
+        "minutos_20_temporadas": 1_043_263,
+        "jugaron_en_el_club": 66,
+        "minutos_en_el_club": 302_678,
+    },
+    "real_madrid": {
+        "en_grandes_ligas_2025_26": 35,
+        "en_grandes_ligas_20_temporadas": 166,
+        "minutos_20_temporadas": 1_078_118,
+        "jugaron_en_el_club": 59,
+        "minutos_en_el_club": 144_620,
+    },
+}
+
+# Millones de euros, sin variables. El gasto total de la temporada queda fuera
+# porque las fuentes no coinciden para el Real Madrid (de 160 a 192 millones).
+# El record es el vigente en FECHA_CORTE.
+FICHAJES = {
+    "barcelona": {
+        "en_top_10_laliga_2025_26": {"Joan Garcia": 25},
+        "record_del_club": 120,  # Coutinho (2018) y Griezmann (2019)
+    },
+    "real_madrid": {
+        "en_top_10_laliga_2025_26": {"Dean Huijsen": 62.5, "Alvaro Carreras": 50, "Franco Mastantuono": 45},
+        "record_del_club": 103,  # Bellingham (2023)
+    },
+}
+
+ESTILO = {
+    "barcelona": {
+        "posesion_champions": 63.5,
+        "partidos_champions": 12,
+        "goles_champions": 32,
+        "goles_en_contra_champions": 20,
+        "tiros_a_puerta_champions": 85,
+    },
+    "real_madrid": {
+        "posesion_champions": 53.6,
+        "partidos_champions": 14,
+        "goles_champions": 33,
+        "goles_en_contra_champions": 20,
+        "tiros_a_puerta_champions": 97,
+    },
 }
 
 

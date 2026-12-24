@@ -28,12 +28,18 @@ con su propia carpeta, para minimizar conflictos entre desarrolladores.
 
 ## Dev 3 — Servidor MCP y datos (`src/mcp_server`)
 
-- `src/mcp_server/data.py`: fuente de datos (equipos, 24 jugadores, historial de
-  clasicos y bajas). Temporada 2025-26 ya terminada, congelada al 30/06/2026 y con
+- `src/mcp_server/data.py`: fuente de datos (equipos, 24 jugadores, clasicos desde
+  2008-09, finales, entrenadores, leyendas, cantera, fichajes y bajas). Temporada 2025-26 ya terminada, congelada al 30/06/2026 y con
   la fuente de cada bloque.
 - `src/mcp_server/facts.py`: catalogo de hechos con `id`, para seguir que datos vio
   y que datos dijo cada agente. Su etiqueta `favorece` nunca se muestra a un agente.
-- `src/mcp_server/server.py`: definicion de herramientas MCP:
+- `src/mcp_server/server.py`: definicion de herramientas MCP. Las respuestas llevan
+  los `id` de los hechos que muestran (`hechos_parciales` si solo se ve un equipo):
+  - `buscar_hechos(tema, equipo=None)`: datos de un tema (temporada, palmares, clasicos,
+    finales, plantilla, jugadores, entrenadores, leyendas, cantera, fichajes o estilo).
+    Las comparaciones salen siempre completas, aunque se pida un solo equipo.
+  - `buscar_clasicos(competicion=None, desde=None, hasta=None)`: clasicos desde 2008-09
+    con filtros, y su balance.
   - `get_team_stats(team: str)`: estadisticas, palmares y temporada 2025-26.
   - `get_player_stats(player_name: str)`: estadisticas individuales con soporte de alias/apodos.
   - `compare_players(player_a: str, player_b: str)`: comparativa cara a cara.
