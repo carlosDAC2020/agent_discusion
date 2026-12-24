@@ -39,7 +39,8 @@ flowchart TD
   estadisticas de futbol (`get_team_stats`, `get_player_stats`,
   `compare_players`, `get_head_to_head`) via el protocolo MCP (stdio).
   Los agentes se conectan como clientes MCP mediante
-  `langchain-mcp-adapters`.
+  `langchain-mcp-adapters`. Los datos internos estan congelados al
+  30/06/2026 (temporada 2025-26); para algo mas reciente esta `search_web`.
 
 ## Flujo de una pregunta
 
