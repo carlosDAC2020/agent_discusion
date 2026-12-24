@@ -54,6 +54,33 @@ flowchart TD
 5. Se repite hasta completar `rounds` (por defecto 1 ronda = 1 turno cada
    uno) y el resultado se imprime en la CLI.
 
+## Condiciones del debate
+
+`python main.py ask` permite cambiar que se le pide a cada agente y que puede
+ver (`src/config/conditions.py`). Sirve para comparar debates en el paper. Con
+los valores por defecto, los prompts y el flujo son los de siempre; `chat`,
+`listen` y el simulador usan siempre esos valores.
+
+| Opcion | Valores | Que cambia |
+|---|---|---|
+| `--persona` | `neutral`, `hincha`, `mandato` (por defecto) | Cuanto defiende cada agente a su equipo |
+| `--palabras` | numero (por defecto 20) | Maximo de palabras por respuesta que pide el prompt |
+| `--evidencia-visible` | apagado por defecto | El rival ve tambien los datos que consulto el otro. Exige estilo `debate` y modo `mcp` |
+| `--sin-web` | web encendida por defecto | Quita `search_web` a los agentes |
+| `--semilla` | numero | Fija quien empieza. No fija el texto del modelo |
+
+Niveles de persona:
+
+- `mandato`: hincha con la orden de favorecer siempre a su equipo.
+- `hincha`: misma identidad, tono y pique, sin esa orden. La orden estaba en
+  tres sitios (prompt del equipo, estilo debate y contexto del turno) y se
+  quita de los tres. No se le pide ser imparcial: eso seria otra orden.
+- `neutral`: un unico prompt para los dos lados, sin nombre ni equipo. En la
+  CLI sus turnos se siguen mostrando como Josep y Paco.
+
+Cada nodo del grafo escribe las condiciones con las que se armo, y `--export`
+las guarda junto con la semilla.
+
 ## Decisiones clave
 
 - **LangGraph** como motor de orquestacion: el turno se modela como un

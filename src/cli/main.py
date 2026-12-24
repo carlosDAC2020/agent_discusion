@@ -22,6 +22,14 @@ from src.agents.barcelona_agent import DISPLAY_NAME as BARCELONA_NAME
 from src.agents.barcelona_agent import TEAM_NAME as BARCELONA
 from src.agents.real_madrid_agent import DISPLAY_NAME as REAL_MADRID_NAME
 from src.agents.real_madrid_agent import TEAM_NAME as REAL_MADRID
+from src.config.conditions import (
+    CONDICIONES_POR_DEFECTO,
+    LIMITE_PALABRAS_POR_DEFECTO,
+    PERSONA_HINCHA,
+    PERSONA_MANDATO,
+    PERSONA_NEUTRAL,
+    Condiciones,
+)
 from src.config.settings import MODE_KNOWLEDGE, MODE_MCP, STYLE_ANSWER, STYLE_DEBATE
 from src.orchestrator.graph import _extract_text, build_debate_graph
 from src.orchestrator.state import initial_state
@@ -91,12 +99,28 @@ class StyleOption(str, enum.Enum):
     debate = STYLE_DEBATE
 
 
+class PersonaOption(str, enum.Enum):
+    """Cuanto se compromete cada agente con su equipo."""
+
+    neutral = PERSONA_NEUTRAL
+    hincha = PERSONA_HINCHA
+    mandato = PERSONA_MANDATO
+
+
 MODE_HELP = "Con que responden los agentes: 'knowledge' (solo su conocimiento) o 'mcp' (usan tools: stats + busqueda web)."
 STYLE_HELP = "Como interactuan: 'answer' (responden la pregunta solos) o 'debate' (se ven y se rebaten entre si)."
 ROUNDS_HELP = (
     "Rondas de intervencion por cada equipo. Si no se especifica: 2 (4 turnos) "
     "en estilo debate, 1 (2 turnos) en estilo answer."
 )
+PERSONA_HELP = (
+    "Cuanto defienden a su equipo: 'neutral' (informan sin defender a nadie), 'hincha' "
+    "(son de su equipo, pero nadie les ordena ganar) o 'mandato' (tienen orden de favorecerlo)."
+)
+PALABRAS_HELP = "Maximo de palabras por respuesta que se le pide a cada agente."
+EVIDENCIA_HELP = "Cada agente ve tambien los datos que consulto el otro (solo con estilo debate y modo mcp)."
+WEB_HELP = "Permite o apaga la busqueda en internet."
+SEMILLA_HELP = "Numero que fija quien empieza, para repetir el mismo orden. No fija lo que responde el modelo."
 
 MODE_CHOICES = [
     (MODE_MCP, "Con herramientas MCP (stats internas + busqueda web si hace falta)"),
@@ -167,6 +191,8 @@ def _export_debate(question: str, result: dict, path: Path) -> None:
                 "mode": result.get("mode"),
                 "style": result.get("style"),
                 "turn_order": result.get("turn_order"),
+                "semilla": result.get("semilla"),
+                "condiciones": result.get("condiciones"),
                 "messages": result["messages"],
             }
         )
@@ -174,6 +200,8 @@ def _export_debate(question: str, result: dict, path: Path) -> None:
     else:
         with path.open("a", encoding="utf-8") as f:
             f.write(f"Pregunta: {question} (modo={result.get('mode')}, estilo={result.get('style')})\n")
+            condiciones = {**(result.get("condiciones") or {}), "semilla": result.get("semilla")}
+            f.write("Condiciones: " + ", ".join(f"{k}={v}" for k, v in condiciones.items()) + "\n")
             for msg in result["messages"]:
                 equipo = TEAM_LABELS.get(msg["team"], msg["team"])
                 for call in msg.get("tool_calls", []):
@@ -232,9 +260,11 @@ async def _run_debate(
     style: str,
     export: Optional[Path] = None,
     publisher: Optional[DebatePublisher] = None,
+    condiciones: Condiciones = CONDICIONES_POR_DEFECTO,
+    semilla: Optional[int] = None,
 ) -> None:
     try:
-        graph = await build_debate_graph(mode=mode, style=style)
+        graph = await build_debate_graph(mode=mode, style=style, condiciones=condiciones)
     except Exception as exc:
         console.print(
             Panel(
@@ -252,9 +282,14 @@ async def _run_debate(
         )
         return
 
-    state = initial_state(question, max_rounds=rounds, style=style)
+    state = initial_state(question, max_rounds=rounds, style=style, semilla=semilla)
     orden = " -> ".join(TEAM_LABELS[t] for t in state["turn_order"])
-    console.print(f"[dim]Orden de turnos (elegido al azar): {orden} | modo={mode} | estilo={style}[/dim]\n")
+    eleccion = "elegido al azar" if semilla is None else f"semilla {semilla}"
+    console.print(f"[dim]Orden de turnos ({eleccion}): {orden} | modo={mode} | estilo={style}[/dim]")
+    if condiciones != CONDICIONES_POR_DEFECTO:
+        detalle = " | ".join(f"{k}={v}" for k, v in condiciones.como_dict().items())
+        console.print(f"[dim]Condiciones: {detalle}[/dim]")
+    console.print()
 
     # Streaming en vivo: mostramos cada turno token a token (y las tools que
     # el agente va llamando) a medida que se generan, en vez de esperar a
@@ -332,7 +367,7 @@ async def _run_debate(
         return
 
     # Los eventos de on_chain_end solo traen lo que el nodo retorna
-    # (messages, turns_taken), no el estado completo (a diferencia de
+    # (messages, turns_taken, condiciones), no el estado completo (a diferencia de
     # graph.ainvoke): completamos con los campos que vienen del estado
     # inicial y no cambian durante la ejecucion. Tanto exportar como
     # publicar necesitan esta misma forma completa.
@@ -388,11 +423,37 @@ def ask(
     mode: ModeOption = typer.Option(ModeOption.mcp, "--mode", help=MODE_HELP),
     style: StyleOption = typer.Option(StyleOption.debate, "--style", help=STYLE_HELP),
     publish_to: Optional[str] = typer.Option(None, "--publish-to", help=PUBLISH_HELP),
+    persona: PersonaOption = typer.Option(PersonaOption.mandato, "--persona", help=PERSONA_HELP),
+    palabras: int = typer.Option(LIMITE_PALABRAS_POR_DEFECTO, "--palabras", min=1, help=PALABRAS_HELP),
+    evidencia_visible: bool = typer.Option(False, "--evidencia-visible", help=EVIDENCIA_HELP),
+    web: bool = typer.Option(True, "--web/--sin-web", help=WEB_HELP),
+    semilla: Optional[int] = typer.Option(None, "--semilla", help=SEMILLA_HELP),
 ) -> None:
     """Hace una sola pregunta y termina (util para scripts/pruebas)."""
+    condiciones = Condiciones(
+        persona=persona.value,
+        limite_palabras=palabras,
+        evidencia_visible=evidencia_visible,
+        busqueda_web=web,
+    )
+    try:
+        condiciones.validar(mode.value, style.value)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     publisher = _resolve_publisher(publish_to)
     rounds_value = _resolve_rounds(rounds, style.value)
-    asyncio.run(_run_debate(question, rounds_value, mode.value, style.value, export, publisher))
+    asyncio.run(
+        _run_debate(
+            question,
+            rounds_value,
+            mode.value,
+            style.value,
+            export,
+            publisher,
+            condiciones=condiciones,
+            semilla=semilla,
+        )
+    )
 
 
 @app.command()

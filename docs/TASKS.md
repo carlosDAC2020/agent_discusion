@@ -22,6 +22,8 @@ con su propia carpeta, para minimizar conflictos entre desarrolladores.
 - `src/agents/barcelona_agent.py` y `real_madrid_agent.py`: prompt de
   sistema (personalidad, tono, sesgo argumentativo), reglas de cuando
   usar herramientas.
+- `src/agents/personas.py`: piezas de prompt comunes a los dos segun las
+  condiciones del debate (persona `neutral`, limite de palabras).
 - Pendiente / ideas de extension: afinar prompts para respuestas mas
   naturales, agregar memoria de argumentos ya usados para no repetirse,
   limitar longitud de respuesta.
