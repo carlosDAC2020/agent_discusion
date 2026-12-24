@@ -70,3 +70,6 @@ MODES = (MODE_KNOWLEDGE, MODE_MCP)
 STYLE_ANSWER = "answer"
 STYLE_DEBATE = "debate"
 STYLES = (STYLE_ANSWER, STYLE_DEBATE)
+
+# Rondas de cada equipo cuando no se piden otras.
+DEFAULT_ROUNDS_BY_STYLE = {STYLE_DEBATE: 2, STYLE_ANSWER: 1}

@@ -74,9 +74,10 @@ python main.py ask "¿Quien tiene mejor delantera esta temporada?"
 
 | Comando | Qué hace |
 |---|---|
-| `python main.py ask "<pregunta>"` | Una pregunta, un debate, termina. Flags: `--mode` (`mcp`\|`knowledge`), `--style` (`debate`\|`answer`), `--rounds`, `--export <archivo>`, `--publish-to` (`telegram`\|`reddit`). |
+| `python main.py ask "<pregunta>"` | Una pregunta, un debate, termina. Flags: `--mode` (`mcp`\|`knowledge`), `--style` (`debate`\|`answer`), `--rounds`, `--export <archivo>`, `--publish-to` (`telegram`\|`reddit`). Para experimentos: `--persona`, `--palabras`, `--evidencia-visible`, `--sin-web`, `--semilla` (ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#condiciones-del-debate)). |
 | `python main.py chat` | Modo interactivo, loop de preguntas hasta escribir `salir`. |
 | `python main.py listen` | Escucha un grupo de Telegram: cualquiera escribe `/debate <pregunta>` y dispara el debate solo, publicando la respuesta. Corre indefinidamente (Ctrl+C para salir). |
+| `python main.py experiment <lote.toml>` | Corre muchos debates seguidos y guarda cada uno en `resultados/`. Pide confirmación antes de gastar. Flags: `--limit`, `--paralelo` (ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#experimentos)). |
 | `python main.py sim` | Simulación 2.5D del bar en Pygame. Flags: `--debug`, `--demo-movement`, `--bdi` (comportamiento autónomo), `--dialogue` (debate real con voz). |
 
 ### Arquitectura y reparto de trabajo
@@ -90,9 +91,10 @@ python main.py ask "¿Quien tiene mejor delantera esta temporada?"
 
 ```
 src/
-  cli/            # Cliente CLI (Typer): ask, chat, listen, sim
+  cli/            # Cliente CLI (Typer): ask, chat, listen, experiment, sim
   orchestrator/   # Grafo LangGraph: logica de turnos del debate
   agents/         # Agentes reactivos Josep (Barcelona) y Paco (Real Madrid)
+  experiments/    # Corre lotes de debates para el paper
   mcp_server/     # Servidor MCP: stats de futbol, comparativas, historial de clasicos
   social/         # Publica el debate en redes sociales
     telegram_publisher.py   # 3 bots (narrador + uno por equipo)

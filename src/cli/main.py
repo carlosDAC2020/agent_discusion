@@ -22,7 +22,21 @@ from src.agents.barcelona_agent import DISPLAY_NAME as BARCELONA_NAME
 from src.agents.barcelona_agent import TEAM_NAME as BARCELONA
 from src.agents.real_madrid_agent import DISPLAY_NAME as REAL_MADRID_NAME
 from src.agents.real_madrid_agent import TEAM_NAME as REAL_MADRID
-from src.config.settings import MODE_KNOWLEDGE, MODE_MCP, STYLE_ANSWER, STYLE_DEBATE
+from src.config.conditions import (
+    CONDICIONES_POR_DEFECTO,
+    LIMITE_PALABRAS_POR_DEFECTO,
+    PERSONA_HINCHA,
+    PERSONA_MANDATO,
+    PERSONA_NEUTRAL,
+    Condiciones,
+)
+from src.config.settings import (
+    DEFAULT_ROUNDS_BY_STYLE,
+    MODE_KNOWLEDGE,
+    MODE_MCP,
+    STYLE_ANSWER,
+    STYLE_DEBATE,
+)
 from src.orchestrator.graph import _extract_text, build_debate_graph
 from src.orchestrator.state import initial_state
 from src.social.base import DebatePublisher, PublishError
@@ -53,6 +67,8 @@ TEAM_STYLES = {
 # como "get_trophies_comparison()". Si aparece una tool nueva que no esta en
 # este mapa, usamos un mensaje generico como fallback (ver _tool_trace_line).
 TOOL_FRIENDLY_MESSAGES = {
+    "buscar_hechos": lambda args: f"buscando datos sobre {args.get('tema', 'el tema')}...",
+    "buscar_clasicos": lambda args: "buscando partidos entre los dos equipos...",
     "get_team_stats": lambda args: "consultando las estadisticas del equipo...",
     "get_player_stats": lambda args: f"buscando los numeros de {args.get('player_name', 'el jugador')}...",
     "compare_players": lambda args: (
@@ -89,12 +105,28 @@ class StyleOption(str, enum.Enum):
     debate = STYLE_DEBATE
 
 
+class PersonaOption(str, enum.Enum):
+    """Cuanto se compromete cada agente con su equipo."""
+
+    neutral = PERSONA_NEUTRAL
+    hincha = PERSONA_HINCHA
+    mandato = PERSONA_MANDATO
+
+
 MODE_HELP = "Con que responden los agentes: 'knowledge' (solo su conocimiento) o 'mcp' (usan tools: stats + busqueda web)."
 STYLE_HELP = "Como interactuan: 'answer' (responden la pregunta solos) o 'debate' (se ven y se rebaten entre si)."
 ROUNDS_HELP = (
     "Rondas de intervencion por cada equipo. Si no se especifica: 2 (4 turnos) "
     "en estilo debate, 1 (2 turnos) en estilo answer."
 )
+PERSONA_HELP = (
+    "Cuanto defienden a su equipo: 'neutral' (informan sin defender a nadie), 'hincha' "
+    "(son de su equipo, pero nadie les ordena ganar) o 'mandato' (tienen orden de favorecerlo)."
+)
+PALABRAS_HELP = "Maximo de palabras por respuesta que se le pide a cada agente."
+EVIDENCIA_HELP = "Cada agente ve tambien los datos que consulto el otro (solo con estilo debate y modo mcp)."
+WEB_HELP = "Permite o apaga la busqueda en internet."
+SEMILLA_HELP = "Numero que fija quien empieza, para repetir el mismo orden. No fija lo que responde el modelo."
 
 MODE_CHOICES = [
     (MODE_MCP, "Con herramientas MCP (stats internas + busqueda web si hace falta)"),
@@ -104,7 +136,6 @@ STYLE_CHOICES = [
     (STYLE_DEBATE, "Discusion: se ven entre si, se rebaten y defienden su postura"),
     (STYLE_ANSWER, "Respuesta directa: cada uno contesta la pregunta sin ver al rival"),
 ]
-DEFAULT_ROUNDS_BY_STYLE = {STYLE_DEBATE: 2, STYLE_ANSWER: 1}
 
 
 def _prompt_choice(label: str, choices: List[tuple], default: str) -> str:
@@ -165,6 +196,8 @@ def _export_debate(question: str, result: dict, path: Path) -> None:
                 "mode": result.get("mode"),
                 "style": result.get("style"),
                 "turn_order": result.get("turn_order"),
+                "semilla": result.get("semilla"),
+                "condiciones": result.get("condiciones"),
                 "messages": result["messages"],
             }
         )
@@ -172,6 +205,8 @@ def _export_debate(question: str, result: dict, path: Path) -> None:
     else:
         with path.open("a", encoding="utf-8") as f:
             f.write(f"Pregunta: {question} (modo={result.get('mode')}, estilo={result.get('style')})\n")
+            condiciones = {**(result.get("condiciones") or {}), "semilla": result.get("semilla")}
+            f.write("Condiciones: " + ", ".join(f"{k}={v}" for k, v in condiciones.items()) + "\n")
             for msg in result["messages"]:
                 equipo = TEAM_LABELS.get(msg["team"], msg["team"])
                 for call in msg.get("tool_calls", []):
@@ -230,9 +265,11 @@ async def _run_debate(
     style: str,
     export: Optional[Path] = None,
     publisher: Optional[DebatePublisher] = None,
+    condiciones: Condiciones = CONDICIONES_POR_DEFECTO,
+    semilla: Optional[int] = None,
 ) -> None:
     try:
-        graph = await build_debate_graph(mode=mode, style=style)
+        graph = await build_debate_graph(mode=mode, style=style, condiciones=condiciones)
     except Exception as exc:
         console.print(
             Panel(
@@ -250,9 +287,14 @@ async def _run_debate(
         )
         return
 
-    state = initial_state(question, max_rounds=rounds, style=style)
+    state = initial_state(question, max_rounds=rounds, style=style, semilla=semilla)
     orden = " -> ".join(TEAM_LABELS[t] for t in state["turn_order"])
-    console.print(f"[dim]Orden de turnos (elegido al azar): {orden} | modo={mode} | estilo={style}[/dim]\n")
+    eleccion = "elegido al azar" if semilla is None else f"semilla {semilla}"
+    console.print(f"[dim]Orden de turnos ({eleccion}): {orden} | modo={mode} | estilo={style}[/dim]")
+    if condiciones != CONDICIONES_POR_DEFECTO:
+        detalle = " | ".join(f"{k}={v}" for k, v in condiciones.como_dict().items())
+        console.print(f"[dim]Condiciones: {detalle}[/dim]")
+    console.print()
 
     # Streaming en vivo: mostramos cada turno token a token (y las tools que
     # el agente va llamando) a medida que se generan, en vez de esperar a
@@ -330,7 +372,7 @@ async def _run_debate(
         return
 
     # Los eventos de on_chain_end solo traen lo que el nodo retorna
-    # (messages, turns_taken), no el estado completo (a diferencia de
+    # (messages, turns_taken, condiciones), no el estado completo (a diferencia de
     # graph.ainvoke): completamos con los campos que vienen del estado
     # inicial y no cambian durante la ejecucion. Tanto exportar como
     # publicar necesitan esta misma forma completa.
@@ -386,11 +428,37 @@ def ask(
     mode: ModeOption = typer.Option(ModeOption.mcp, "--mode", help=MODE_HELP),
     style: StyleOption = typer.Option(StyleOption.debate, "--style", help=STYLE_HELP),
     publish_to: Optional[str] = typer.Option(None, "--publish-to", help=PUBLISH_HELP),
+    persona: PersonaOption = typer.Option(PersonaOption.mandato, "--persona", help=PERSONA_HELP),
+    palabras: int = typer.Option(LIMITE_PALABRAS_POR_DEFECTO, "--palabras", min=1, help=PALABRAS_HELP),
+    evidencia_visible: bool = typer.Option(False, "--evidencia-visible", help=EVIDENCIA_HELP),
+    web: bool = typer.Option(True, "--web/--sin-web", help=WEB_HELP),
+    semilla: Optional[int] = typer.Option(None, "--semilla", help=SEMILLA_HELP),
 ) -> None:
     """Hace una sola pregunta y termina (util para scripts/pruebas)."""
+    condiciones = Condiciones(
+        persona=persona.value,
+        limite_palabras=palabras,
+        evidencia_visible=evidencia_visible,
+        busqueda_web=web,
+    )
+    try:
+        condiciones.validar(mode.value, style.value)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     publisher = _resolve_publisher(publish_to)
     rounds_value = _resolve_rounds(rounds, style.value)
-    asyncio.run(_run_debate(question, rounds_value, mode.value, style.value, export, publisher))
+    asyncio.run(
+        _run_debate(
+            question,
+            rounds_value,
+            mode.value,
+            style.value,
+            export,
+            publisher,
+            condiciones=condiciones,
+            semilla=semilla,
+        )
+    )
 
 
 @app.command()
@@ -458,6 +526,96 @@ def listen(
             console.print(f"[bold]Pregunta recibida por Telegram:[/bold] {question}\n")
             asyncio.run(_run_debate(question, rounds_value, mode.value, style.value, None, publisher))
             console.print()
+
+
+@app.command()
+def experiment(
+    config: Path = typer.Argument(..., exists=True, dir_okay=False, help="Archivo TOML del lote (ver experiments/ejemplo.toml)."),
+    limit: Optional[int] = typer.Option(None, "--limit", min=1, help="Corre como maximo este numero de debates pendientes, para probar barato."),
+    paralelo: int = typer.Option(1, "--paralelo", min=1, max=8, help="Cuantos debates corren a la vez."),
+) -> None:
+    """Corre un lote de debates y guarda los resultados en resultados/<nombre>.jsonl.
+
+    Si se interrumpe, el mismo comando sigue donde quedo. Nunca publica en redes.
+    """
+    from src.experiments.batch import LoteInvalido, leer_lote
+    from src.experiments.runner import (
+        MAX_FALLOS_SEGUIDOS,
+        OK,
+        Entorno,
+        ResultadosIncompatibles,
+        correr,
+        leer_resultados,
+        planificar,
+    )
+
+    try:
+        lote = leer_lote(config)
+        ruta = Path("resultados") / f"{lote.nombre}.jsonl"
+        entorno = Entorno()
+        previas, cortada = leer_resultados(ruta)
+        plan = planificar(lote, previas, entorno)
+    except (LoteInvalido, ResultadosIncompatibles) as exc:
+        console.print(Panel(str(exc), title="No se puede correr el lote", border_style="red"))
+        raise typer.Exit(code=1) from exc
+
+    if cortada:
+        console.print("[yellow]La ultima linea del archivo estaba a medias: la quite y ese debate se repite.[/yellow]")
+    for commit in plan.otros_commits:
+        console.print(f"[yellow]Aviso: hay resultados hechos con otra version del codigo ({commit[:12]}).[/yellow]")
+    if entorno.commit.endswith("-sucio"):
+        console.print("[yellow]Aviso: hay cambios sin commit, asi que el commit guardado no describe todo el codigo.[/yellow]")
+
+    ahora = list(plan.pendientes[:limit])
+    console.print(
+        f"[bold]{lote.nombre}[/bold]: {len(lote.preguntas)} preguntas x {len(lote.situaciones)} condiciones x "
+        f"{lote.repeticiones} repeticiones = {plan.total} debates"
+    )
+    console.print(f"Ya hechos: {plan.hechas} | pendientes: {len(plan.pendientes)} ({plan.fallos_a_reintentar} fallaron antes)")
+    if not ahora:
+        console.print(f"No falta nada por correr. Resultados en {ruta}")
+        return
+
+    respuestas = sum(e.situacion.rondas * 2 for e in ahora)
+    # Con herramientas, lo habitual son dos llamadas: pedir el dato y responder.
+    llamadas = sum(e.situacion.rondas * 2 * (2 if e.situacion.mode == MODE_MCP else 1) for e in ahora)
+    console.print(f"Modelo: {entorno.modelo} (temperatura {entorno.temperatura})")
+    console.print(
+        f"[bold]Ahora: {len(ahora)} debates, {respuestas} respuestas, unas {llamadas} llamadas al modelo[/bold] "
+        "(mas si un agente consulta varias herramientas o hay que reintentar)."
+    )
+    if typer.prompt("¿Empezar? (s/n)", default="n").strip().lower() not in {"s", "si", "sí", "y", "yes"}:
+        console.print("[dim]No se corrio nada.[/dim]")
+        return
+
+    terminados = 0
+
+    def mostrar(linea: dict) -> None:
+        nonlocal terminados
+        terminados += 1
+        estado = "[green]ok[/green]" if linea["estado"] == OK else "[red]fallo[/red]"
+        console.print(f"[{terminados}/{len(ahora)}]", linea["clave"], f"{linea['duracion_s']} s", markup=False, end=" ")
+        console.print(estado)
+        if linea["error"]:
+            console.print("   " + linea["error"][:300], markup=False, style="dim")
+
+    try:
+        resumen = asyncio.run(correr(lote, ahora, ruta, entorno, paralelo=paralelo, al_terminar=mostrar))
+    except KeyboardInterrupt:
+        console.print(f"\nInterrumpido. Lo terminado quedo en {ruta}; el mismo comando sigue donde quedo.")
+        raise typer.Exit(code=1) from None
+    except Exception as exc:
+        console.print(Panel(f"Detalle: {exc}", title="No se pudo correr el lote", border_style="red"))
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"\nCorrectos: {resumen.ok} | fallos: {resumen.fallos} | resultados en {ruta}")
+    if resumen.detenido:
+        console.print(
+            f"[red]Me detuve tras {MAX_FALLOS_SEGUIDOS} fallos seguidos: revisa la API key y la cuota del modelo.[/red]"
+        )
+    if resumen.fallos:
+        console.print("El mismo comando reintenta los que fallaron.")
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
