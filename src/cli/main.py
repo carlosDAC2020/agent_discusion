@@ -53,6 +53,8 @@ TEAM_STYLES = {
 # como "get_trophies_comparison()". Si aparece una tool nueva que no esta en
 # este mapa, usamos un mensaje generico como fallback (ver _tool_trace_line).
 TOOL_FRIENDLY_MESSAGES = {
+    "buscar_hechos": lambda args: f"buscando datos sobre {args.get('tema', 'el tema')}...",
+    "buscar_clasicos": lambda args: "buscando partidos entre los dos equipos...",
     "get_team_stats": lambda args: "consultando las estadisticas del equipo...",
     "get_player_stats": lambda args: f"buscando los numeros de {args.get('player_name', 'el jugador')}...",
     "compare_players": lambda args: (

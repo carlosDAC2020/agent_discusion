@@ -36,10 +36,11 @@ flowchart TD
   sistema con sesgo fijo hacia su equipo y usa las herramientas MCP para
   fundamentar sus respuestas con datos reales.
 - **Servidor MCP** (`src/mcp_server`): expone herramientas de
-  estadisticas de futbol (`get_team_stats`, `get_player_stats`,
-  `compare_players`, `get_head_to_head`) via el protocolo MCP (stdio).
+  estadisticas de futbol (`buscar_hechos`, `buscar_clasicos`,
+  `get_team_stats`, `get_player_stats`, `compare_players`...) via el protocolo MCP (stdio).
   Los agentes se conectan como clientes MCP mediante
-  `langchain-mcp-adapters`.
+  `langchain-mcp-adapters`. Los datos internos estan congelados al
+  30/06/2026 (temporada 2025-26); para algo mas reciente esta `search_web`.
 
 ## Flujo de una pregunta
 
