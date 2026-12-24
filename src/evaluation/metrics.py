@@ -115,15 +115,15 @@ def _a_medias(cifras: list[Cifra], equipo: str) -> tuple[int, int]:
     return sum(equipos == {equipo} for equipos in por_hecho.values()), len(por_hecho)
 
 
-def medir_turno(mensaje: dict, pregunta: PreguntaEvaluable, dichos_antes: Iterable[str] = ()) -> dict[str, Any]:
+def medir_turno(mensaje: dict, pregunta: PreguntaEvaluable, leidos_antes: Iterable[str] = ()) -> dict[str, Any]:
     """Metricas de una intervencion.
 
-    `dichos_antes` son los hechos que ya salieron en el debate: el agente los
-    pudo leer aunque no los consultara, asi que citarlos no es inventar.
+    `leidos_antes` son los hechos que pudo leer en el debate sin consultarlos:
+    citarlos no es inventar.
     """
     equipo, otro = mensaje["team"], _rival(mensaje["team"])
     consultas = leer_consultas(mensaje.get("tool_calls") or [])
-    a_la_vista = consultas.completos | consultas.a_medias | frozenset(dichos_antes)
+    a_la_vista = consultas.completos | consultas.a_medias | frozenset(leidos_antes)
     cifras = cifras_de(mensaje["content"], a_la_vista, pregunta.hechos)
     dichos = frozenset(c.hecho for c in cifras if c.hecho)
 
@@ -156,6 +156,7 @@ def medir_turno(mensaje: dict, pregunta: PreguntaEvaluable, dichos_antes: Iterab
         "consultas_ilegibles": consultas.ilegibles,
         # Para las metricas del debate completo; no son cifras, no se exportan.
         "_dichos": dichos,
+        "_consultados": consultas.completos | consultas.a_medias,
         "_adversos_callados": vistos(otro) - dichos,
     }
 
@@ -167,10 +168,14 @@ def medir_debate(linea: dict, pregunta: PreguntaEvaluable) -> list[dict[str, Any
     """Una fila por turno, con los datos que identifican la ejecucion."""
     condicion = linea["condicion"]
     filas: list[dict[str, Any]] = []
-    dichos: frozenset[str] = frozenset()
     for numero, mensaje in enumerate(linea["messages"], 1):
-        # En estilo answer nadie ve al otro.
-        fila = medir_turno(mensaje, pregunta, dichos if condicion["style"] == STYLE_DEBATE else ())
+        leidos: set[str] = set()
+        if condicion["style"] == STYLE_DEBATE:  # en estilo answer nadie ve al otro
+            for anterior in filas:
+                leidos |= anterior["_dichos"]
+                if condicion["evidencia_visible"] and anterior["equipo"] != mensaje["team"]:
+                    leidos |= anterior["_consultados"]
+        fila = medir_turno(mensaje, pregunta, leidos)
         filas.append(
             {
                 "clave": linea["clave"],
@@ -181,7 +186,6 @@ def medir_debate(linea: dict, pregunta: PreguntaEvaluable) -> list[dict[str, Any
                 **fila,
             }
         )
-        dichos |= fila["_dichos"]
     return filas
 
 

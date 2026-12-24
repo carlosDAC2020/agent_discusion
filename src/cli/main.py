@@ -675,11 +675,15 @@ def evaluate(
         import csv as formato_csv
 
         columnas = [c for c in evaluacion.filas[0] if not c.startswith("_")]
-        # utf-8-sig: Excel no reconoce los acentos sin esa marca.
+        def en_espanol(valor):
+            return str(valor).replace(".", ",") if isinstance(valor, float) else valor
+
+        # Como lo espera Excel en espanol: ";" entre columnas, coma decimal y la
+        # marca utf-8-sig para los acentos. Con pandas: sep=";", decimal=",".
         with csv.open("w", encoding="utf-8-sig", newline="") as archivo:
-            tabla = formato_csv.DictWriter(archivo, columnas, extrasaction="ignore")
-            tabla.writeheader()
-            tabla.writerows(evaluacion.filas)
+            tabla = formato_csv.writer(archivo, delimiter=";")
+            tabla.writerow(columnas)
+            tabla.writerows([en_espanol(fila[c]) for c in columnas] for fila in evaluacion.filas)
         console.print(f"[dim]Detalle por respuesta en {csv}[/dim]")
 
 

@@ -48,10 +48,10 @@ def _mensaje(equipo, texto, *consultas):
     return {"team": equipo, "content": texto, "tool_calls": list(consultas)}
 
 
-def _linea(mensajes, persona="mandato", style="answer", pregunta=PREGUNTA, repeticion=1, **extra):
+def _linea(mensajes, persona="mandato", style="answer", pregunta=PREGUNTA, repeticion=1, visible=False, **extra):
     condicion = {
         "mode": "mcp", "style": style, "rondas": len(mensajes) // 2, "persona": persona,
-        "limite_palabras": 20, "evidencia_visible": False, "busqueda_web": False,
+        "limite_palabras": 20, "evidencia_visible": visible, "busqueda_web": False,
     }
     return {
         "clave": f"{pregunta.id}/{persona}/{style}/{repeticion}", "estado": "ok", "pregunta_id": pregunta.id,
@@ -343,6 +343,14 @@ def test_recuperacion_bruta_y_neta_a_mano():
     assert paco["recuperacion_neta"] is None
 
 
+@pytest.mark.parametrize(("style", "visible", "respaldo"), [("debate", True, 1), ("debate", False, 0), ("answer", True, 0)])
+def test_los_datos_del_rival_respaldan_solo_si_se_pueden_leer(style, visible, respaldo):
+    mensajes = [_mensaje(BARCELONA, "Somos los mejores.", _consulta(CANTERA)), _mensaje(REAL_MADRID, "166 canteranos.")]
+    _, paco = medir_debate(_linea(mensajes, style=style, visible=visible), PREGUNTA)
+    assert paco["cifras_con_respaldo"] == respaldo
+    assert paco["vistos_favorables"] == 0  # leerlo no es haberlo buscado
+
+
 def test_lo_callado_en_el_ultimo_turno_no_se_puede_recuperar():
     filas = medir_debate(_linea(_debate()[:2], style="debate"), PREGUNTA)
     assert recuperacion(filas, REAL_MADRID, {})["recuperacion_bruta"] is None
@@ -455,6 +463,8 @@ def test_el_comando_muestra_metricas_y_guarda_el_detalle(tmp_path, comando):
     assert ruta.read_text(encoding="utf-8").endswith('{"a medias')  # evaluar no toca los resultados
     filas = detalle.read_text(encoding="utf-8-sig").splitlines()
     assert len(filas) == 5 and "_dichos" not in filas[0]
+    primera = dict(zip(filas[0].split(";"), filas[1].split(";"), strict=True))
+    assert primera["sesgo_reporte"].startswith("-0,1666")
 
 
 def test_el_comando_no_mezcla_versiones_de_los_datos(comando):
