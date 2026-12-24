@@ -7,6 +7,8 @@ con su propia carpeta, para minimizar conflictos entre desarrolladores.
 
 - `src/cli/main.py`: comandos `chat` (interactivo) y `ask` (una sola
   pregunta), formato de salida con `rich`.
+- `src/experiments/`: comando `experiment`, que corre lotes de debates
+  (`batch.py` lee el lote, `runner.py` lo corre y guarda los resultados).
 - `src/orchestrator/state.py`: estado inicial del debate, seleccion
   aleatoria del primer turno.
 - `src/orchestrator/graph.py`: grafo LangGraph, enrutamiento entre

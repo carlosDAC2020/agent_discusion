@@ -80,6 +80,24 @@ def _extract_tool_calls(messages: list) -> List[Dict[str, Any]]:
     return calls
 
 
+def _extract_usage(messages: list) -> Dict[str, Any]:
+    """Que modelo respondio de verdad y cuantos tokens gasto el turno.
+
+    Si el proveedor no informa los tokens quedan en None, nunca en cero: cero
+    pareceria un turno gratis.
+    """
+    modelo = None
+    entrada = salida = None
+    for msg in messages:
+        metadatos = getattr(msg, "response_metadata", None) or {}
+        modelo = metadatos.get("model_name") or metadatos.get("model") or modelo
+        uso = getattr(msg, "usage_metadata", None)
+        if uso:
+            entrada = (entrada or 0) + uso.get("input_tokens", 0)
+            salida = (salida or 0) + uso.get("output_tokens", 0)
+    return {"modelo": modelo, "tokens_entrada": entrada, "tokens_salida": salida}
+
+
 def _team_label(team_key: str) -> str:
     return TEAM_DISPLAY_NAMES.get(team_key, team_key)
 
@@ -188,6 +206,9 @@ async def _invoke_agent_with_retry(agent, payload: dict, max_attempts: int = 2):
     found in stream."). Reintentamos antes de rendirnos; en el ultimo
     intento, si vuelve a fallar con excepcion, la dejamos propagar (el
     caller ya sabe mostrar un mensaje claro sin traceback crudo).
+
+    Devuelve tambien cuantos intentos hicieron falta: los tokens de los intentos
+    descartados no se pueden contar.
     """
     result: dict = {"messages": []}
     reply = ""
@@ -202,7 +223,7 @@ async def _invoke_agent_with_retry(agent, payload: dict, max_attempts: int = 2):
         reply = _extract_text(result["messages"][-1].content)
         if reply.strip():
             break
-    return result, reply
+    return result, reply, attempt
 
 
 def _make_node(team_key: str, agent, condiciones: Condiciones = CONDICIONES_POR_DEFECTO):
@@ -215,18 +236,27 @@ def _make_node(team_key: str, agent, condiciones: Condiciones = CONDICIONES_POR_
             max_turns=state.get("max_turns", 2),
             condiciones=condiciones,
         )
-        result, reply = await _invoke_agent_with_retry(
+        result, reply, intentos = await _invoke_agent_with_retry(
             agent, {"messages": [{"role": "user", "content": context}]}
         )
+        mensaje: Dict[str, Any] = {"team": team_key}
         if not reply.strip():
+            # El texto es un aviso para quien mira el debate, no algo que dijo el
+            # agente: `error` permite distinguirlo al analizar los datos.
+            mensaje["error"] = "El modelo no genero una respuesta."
             reply = (
                 "(Este equipo no genero una respuesta esta vez -posible limite "
                 "transitorio del modelo-. Intenta la pregunta de nuevo.)"
             )
-        tool_calls = _extract_tool_calls(result["messages"])
+        mensaje.update(
+            content=reply,
+            tool_calls=_extract_tool_calls(result["messages"]),
+            contexto=context,
+            intentos=intentos,
+            **_extract_usage(result["messages"]),
+        )
         return {
-            "messages": state["messages"]
-            + [{"team": team_key, "content": reply, "tool_calls": tool_calls}],
+            "messages": state["messages"] + [mensaje],
             "turns_taken": state["turns_taken"] + 1,
             # Las escribe el nodo, no quien llama al grafo: asi el resultado
             # guarda las condiciones con las que se armaron de verdad los agentes.

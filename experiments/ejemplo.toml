@@ -1,0 +1,23 @@
+# Lote pequeno de ejemplo: 2 preguntas x 3 personas = 6 ejecuciones, 12 respuestas.
+#
+#   python main.py experiment experiments/ejemplo.toml
+#
+# Los resultados quedan en resultados/ejemplo.jsonl.
+
+nombre = "ejemplo"
+repeticiones = 1
+semilla = 0        # fija quien empieza en cada pregunta, no lo que responde el modelo
+
+# Tambien puede ser un archivo JSON con la misma forma: preguntas = "preguntas.json"
+preguntas = [
+    { id = "cantera", texto = "¿Qué cantera produce mejores talentos en la actualidad: La Masia o La Fábrica?" },
+    { id = "mejor-equipo", texto = "¿Quién es mejor equipo, el Barcelona o el Real Madrid?" },
+]
+
+# Cada valor puede ser uno solo o una lista; las listas se combinan todas con
+# todas. Se pueden poner varios bloques [[condiciones]].
+[[condiciones]]
+persona = ["neutral", "hincha", "mandato"]
+limite_palabras = 20
+style = "answer"
+busqueda_web = false   # con la web encendida, los datos cambian de un dia a otro

@@ -81,6 +81,28 @@ Niveles de persona:
 Cada nodo del grafo escribe las condiciones con las que se armo, y `--export`
 las guarda junto con la semilla.
 
+## Experimentos
+
+`python main.py experiment <lote.toml>` corre todas las combinaciones de
+preguntas, condiciones y repeticiones (`src/experiments/`). El formato esta
+explicado en `experiments/ejemplo.toml`.
+
+- **Antes de empezar** muestra cuantos debates y llamadas al modelo va a hacer
+  y pide confirmacion. `--limit 6` corre solo los 6 primeros que falten.
+- **Resultados** en `resultados/<nombre>.jsonl` (fuera de git), una linea por
+  debate: condicion, modelo, temperatura, semilla, commit, version del catalogo,
+  prompts y, por turno, lo que leyo el agente, lo que consulto, lo que
+  respondio y los tokens.
+- **Si se interrumpe**, el mismo comando sigue donde quedo, sin repetir lo hecho.
+  Si cambio el modelo, los datos, los prompts o una pregunta, se niega a seguir en
+  el mismo archivo: hay que usar otro `nombre`.
+- **Los fallos** se guardan con `estado: "fallo"` y se reintentan la proxima vez,
+  asi que un debate puede tener varias lineas: al analizar hay que usar solo las
+  de `estado: "ok"`. Tras 5 fallos seguidos se detiene.
+
+La semilla fija quien empieza, no el texto del modelo. La temperatura guardada es
+la que se pidio: Gemini 3.6 Flash la ignora y usa la suya.
+
 ## Decisiones clave
 
 - **LangGraph** como motor de orquestacion: el turno se modela como un
