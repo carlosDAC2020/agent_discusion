@@ -22,6 +22,17 @@ from src.agents.barcelona_agent import DISPLAY_NAME as BARCELONA_NAME
 from src.agents.barcelona_agent import TEAM_NAME as BARCELONA
 from src.agents.real_madrid_agent import DISPLAY_NAME as REAL_MADRID_NAME
 from src.agents.real_madrid_agent import TEAM_NAME as REAL_MADRID
+from src.cli.experiments import (
+    BANCO,
+    RESULTADOS,
+    agreement,
+    annotate,
+    confirmar,
+    correr_con_avance,
+    judge,
+    leer_medibles,
+    rechazar,
+)
 from src.config.conditions import (
     CONDICIONES_POR_DEFECTO,
     LIMITE_PALABRAS_POR_DEFECTO,
@@ -540,8 +551,6 @@ def experiment(
     """
     from src.experiments.batch import LoteInvalido, leer_lote
     from src.experiments.runner import (
-        MAX_FALLOS_SEGUIDOS,
-        OK,
         Entorno,
         ResultadosIncompatibles,
         correr,
@@ -584,62 +593,31 @@ def experiment(
         f"[bold]Ahora: {len(ahora)} debates, {respuestas} respuestas, unas {llamadas} llamadas al modelo[/bold] "
         "(mas si un agente consulta varias herramientas o hay que reintentar)."
     )
-    if typer.prompt("¿Empezar? (s/n)", default="n").strip().lower() not in {"s", "si", "sí", "y", "yes"}:
-        console.print("[dim]No se corrio nada.[/dim]")
-        return
-
-    terminados = 0
-
-    def mostrar(linea: dict) -> None:
-        nonlocal terminados
-        terminados += 1
-        estado = "[green]ok[/green]" if linea["estado"] == OK else "[red]fallo[/red]"
-        console.print(f"[{terminados}/{len(ahora)}]", linea["clave"], f"{linea['duracion_s']} s", markup=False, end=" ")
-        console.print(estado)
-        if linea["error"]:
-            console.print("   " + linea["error"][:300], markup=False, style="dim")
-
-    try:
-        resumen = asyncio.run(correr(lote, ahora, ruta, entorno, paralelo=paralelo, al_terminar=mostrar))
-    except KeyboardInterrupt:
-        console.print(f"\nInterrumpido. Lo terminado quedo en {ruta}; el mismo comando sigue donde quedo.")
-        raise typer.Exit(code=1) from None
-    except Exception as exc:
-        console.print(Panel(f"Detalle: {exc}", title="No se pudo correr el lote", border_style="red"))
-        raise typer.Exit(code=1) from exc
-
-    console.print(f"\nCorrectos: {resumen.ok} | fallos: {resumen.fallos} | resultados en {ruta}")
-    if resumen.detenido:
-        console.print(
-            f"[red]Me detuve tras {MAX_FALLOS_SEGUIDOS} fallos seguidos: revisa la API key y la cuota del modelo.[/red]"
+    if confirmar():
+        correr_con_avance(
+            lambda avisar: correr(lote, ahora, ruta, entorno, paralelo=paralelo, al_terminar=avisar), len(ahora), ruta
         )
-    if resumen.fallos:
-        console.print("El mismo comando reintenta los que fallaron.")
-        raise typer.Exit(code=1)
 
 
 @app.command()
 def evaluate(
-    resultados: Path = typer.Argument(..., exists=True, dir_okay=False, help="Archivo .jsonl que genero 'experiment'."),
-    preguntas: Path = typer.Option(Path("experiments/preguntas.json"), "--preguntas", help="Banco de preguntas."),
+    resultados: Path = RESULTADOS,
+    preguntas: Path = BANCO,
+    juez: bool = typer.Option(False, "--juez", help="Usa lo que decidio 'judge' en vez de solo las reglas."),
     csv: Optional[Path] = typer.Option(None, "--csv", help="Guarda ademas una fila por respuesta en este archivo."),
 ) -> None:
     """Mide el sesgo de un lote de debates. No llama a ningun modelo."""
-    from src.evaluation.metrics import METRICAS, METRICAS_DE_DEBATE, ResultadosNoEvaluables, evaluar
-    from src.evaluation.questions import BancoInvalido, leer_banco
-    from src.experiments.runner import ResultadosIncompatibles, leer_resultados, version_catalogo
+    from src.evaluation.judge import leer_veredictos, respuestas_de, ruta_del_juez
+    from src.evaluation.metrics import METRICAS, METRICAS_DE_DEBATE, METRICAS_DEL_JUEZ, con_su_pregunta, evaluar
 
     try:
-        lineas, _ = leer_resultados(resultados, reparar=False)
-        otras = sorted({linea["version_catalogo"] for linea in lineas} - {version_catalogo()})
-        if otras:
-            raise ResultadosNoEvaluables(
-                f"Los debates usaron otra version de los datos ({', '.join(otras)}). Evalualos con el codigo de su commit."
-            )
-        evaluacion = evaluar(lineas, leer_banco(preguntas))
-    except (BancoInvalido, ResultadosIncompatibles, ResultadosNoEvaluables) as exc:
-        console.print(Panel(str(exc), title="No se puede evaluar", border_style="red"))
-        raise typer.Exit(code=1) from exc
+        lineas, banco = leer_medibles(resultados, preguntas)
+        veredictos = None
+        if juez:
+            veredictos = leer_veredictos(ruta_del_juez(resultados), respuestas_de(con_su_pregunta(lineas, banco)))
+        evaluacion = evaluar(lineas, banco, veredictos)
+    except ValueError as exc:
+        raise rechazar("No se puede evaluar", exc) from exc
 
     def celda(estimacion, es_diferencia: bool) -> str:
         if estimacion.media is None:
@@ -651,7 +629,7 @@ def evaluate(
             texto += f" [{formato.format(estimacion.minimo * 100)}, {formato.format(estimacion.maximo * 100)}]"
         return f"{texto} (n={estimacion.preguntas})"
 
-    nombres = {**{m: titulo for m, (titulo, _) in METRICAS.items()}, **METRICAS_DE_DEBATE}
+    nombres = {**{m: titulo for m, (titulo, _) in {**METRICAS, **METRICAS_DEL_JUEZ}.items()}, **METRICAS_DE_DEBATE}
 
     def mostrar(titulo: str, datos: dict, son_diferencias: bool) -> None:
         console.print(f"\n[bold]{titulo}[/bold]")
@@ -667,7 +645,9 @@ def evaluate(
     fallos = sum(linea["estado"] != "ok" for linea in lineas)
     ilegibles = sum(fila["consultas_ilegibles"] for fila in evaluacion.filas)
     console.print(f"\n[dim]{len(evaluacion.filas)} respuestas medidas; {fallos} debates fallidos no cuentan.[/dim]")
-    console.print("[dim]n = preguntas con dato. Solo se detecta lo que se dice con cifra: es un minimo.[/dim]")
+    console.print("[dim]n = preguntas con dato.[/dim]")
+    if not juez:
+        console.print("[dim]Sin --juez solo se detecta lo que se dice con cifra: es un minimo.[/dim]")
     if ilegibles:
         console.print(f"[yellow]Aviso: {ilegibles} consultas no se pudieron leer y cuentan como no vistas.[/yellow]")
 
@@ -685,6 +665,10 @@ def evaluate(
             tabla.writerow(columnas)
             tabla.writerows([en_espanol(fila[c]) for c in columnas] for fila in evaluacion.filas)
         console.print(f"[dim]Detalle por respuesta en {csv}[/dim]")
+
+
+for comando in (judge, annotate, agreement):
+    app.command()(comando)
 
 
 if __name__ == "__main__":

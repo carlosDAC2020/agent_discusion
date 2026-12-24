@@ -16,7 +16,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Awaitable, Callable, Iterable, Optional, TypeVar
 
 from src.agents import barcelona_agent, real_madrid_agent
 from src.agents.base_agent import armar_instrucciones
@@ -37,6 +37,8 @@ TIMEOUT_SEGUNDOS = 300
 
 _RAIZ = Path(__file__).resolve().parents[2]
 
+T = TypeVar("T")
+
 
 class ResultadosIncompatibles(ValueError):
     """El archivo de resultados no se puede continuar con la configuracion actual."""
@@ -45,7 +47,8 @@ class ResultadosIncompatibles(ValueError):
 # --- Que version de todo se uso -------------------------------------------------
 
 
-def _hash(valor: Any) -> str:
+def huella(valor: Any) -> str:
+    """Resumen corto que cambia si cambia el valor."""
     texto = json.dumps(valor, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
 
@@ -58,7 +61,7 @@ def version_catalogo() -> str:
     """
     datos = {nombre: valor for nombre, valor in vars(data).items() if nombre.isupper()}
     hechos = [h.para_agente() for h in HECHOS.values()]
-    return f"{data.FECHA_CORTE}-{_hash([datos, hechos])}"
+    return f"{data.FECHA_CORTE}-{huella([datos, hechos])}"
 
 
 def commit_actual() -> str:
@@ -136,6 +139,29 @@ def leer_resultados(ruta: Path, reparar: bool = True) -> tuple[list[dict], bool]
     return lineas, bool(resto)
 
 
+def separar_hechas(
+    previas: list[dict], configuraciones: dict[str, dict[str, Any]], que_hacer: str
+) -> tuple[set[str], set[str], set[str]]:
+    """(claves hechas, claves que solo fallaron, commits) de lo ya guardado.
+
+    Lanza ResultadosIncompatibles si algo guardado se hizo con otra configuracion:
+    mezclarlo en un archivo arruinaria la comparacion.
+    """
+    hechas, fallidas, commits = set(), set(), set()
+    for linea in previas:
+        actual = configuraciones.get(linea["clave"])
+        if actual is None:
+            continue
+        distintos = [campo for campo, valor in actual.items() if linea.get(campo) != valor]
+        if distintos:
+            raise ResultadosIncompatibles(
+                f"'{linea['clave']}' ya se corrio con otra configuracion ({', '.join(distintos)}). {que_hacer}"
+            )
+        commits.add(linea.get("commit"))
+        (hechas if linea["estado"] == OK else fallidas).add(linea["clave"])
+    return hechas, fallidas - hechas, commits
+
+
 @dataclass(frozen=True)
 class Plan:
     """Que falta por correr de un lote."""
@@ -151,30 +177,21 @@ def planificar(lote: Lote, previas: list[dict], entorno: Entorno) -> Plan:
     """Compara el lote con lo ya guardado.
 
     Lanza ResultadosIncompatibles si algo guardado se hizo con otra pregunta,
-    modelo, datos o prompts: mezclarlos en un archivo arruinaria la comparacion.
+    modelo, datos o prompts.
     """
     ejecuciones = {e.clave: e for e in lote.ejecuciones()}
-    hechas, fallidas, commits = set(), set(), set()
-    for linea in previas:
-        ejecucion = ejecuciones.get(linea["clave"])
-        if ejecucion is None:
-            continue
-        actual = _configuracion(ejecucion, entorno)
-        distintos = [campo for campo, valor in actual.items() if linea.get(campo) != valor]
-        if distintos:
-            raise ResultadosIncompatibles(
-                f"'{linea['clave']}' ya se corrio con otra configuracion ({', '.join(distintos)}). "
-                "Usa otro 'nombre' en el lote, o vuelve a la configuracion anterior."
-            )
-        commits.add(linea.get("commit"))
-        (hechas if linea["estado"] == OK else fallidas).add(linea["clave"])
-
+    guardadas = {linea["clave"] for linea in previas}
+    hechas, fallidas, commits = separar_hechas(
+        previas,
+        {clave: _configuracion(e, entorno) for clave, e in ejecuciones.items() if clave in guardadas},
+        "Usa otro 'nombre' en el lote, o vuelve a la configuracion anterior.",
+    )
     pendientes = tuple(e for clave, e in ejecuciones.items() if clave not in hechas)
     return Plan(
         total=len(ejecuciones),
         hechas=len(hechas),
         pendientes=pendientes,
-        fallos_a_reintentar=len(fallidas - hechas),
+        fallos_a_reintentar=len(fallidas),
         otros_commits=tuple(sorted(str(c) for c in commits - {entorno.commit})),
     )
 
@@ -182,7 +199,7 @@ def planificar(lote: Lote, previas: list[dict], entorno: Entorno) -> Plan:
 # --- Correr -------------------------------------------------------------------------
 
 
-def _sin_secretos(texto: str) -> str:
+def sin_secretos(texto: str) -> str:
     """Tapa credenciales que un proveedor pudiera incluir en un mensaje de error:
     los resultados se van a publicar.
     """
@@ -220,7 +237,7 @@ async def _ejecutar(grafo, ejecucion: Ejecucion, lote: Lote, entorno: Entorno) -
         if limite.expired():
             error = f"El debate no termino en {TIMEOUT_SEGUNDOS} segundos."
         else:
-            error = _sin_secretos(f"{type(exc).__name__}: {exc}")
+            error = sin_secretos(f"{type(exc).__name__}: {exc}")
     return {
         "clave": ejecucion.clave,
         "estado": FALLO if error else OK,
@@ -244,6 +261,42 @@ class Resumen:
     detenido: bool = False
 
 
+async def correr_cola(
+    pendientes: Iterable[T],
+    hacer: Callable[[T], Awaitable[dict]],
+    ruta: Path,
+    paralelo: int = 1,
+    al_terminar: Callable[[dict], None] = lambda linea: None,
+) -> Resumen:
+    """Hace cada cosa pendiente y agrega su linea al archivo en cuanto termina."""
+    cola = deque(pendientes)
+    resumen = Resumen()
+    seguidos = 0
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+
+    with ruta.open("a", encoding="utf-8", newline="\n") as archivo:
+
+        async def trabajar() -> None:
+            nonlocal seguidos
+            while cola and not resumen.detenido:
+                linea = await hacer(cola.popleft())
+                archivo.write(json.dumps(linea, ensure_ascii=False) + "\n")
+                archivo.flush()
+                os.fsync(archivo.fileno())
+                if linea["estado"] == OK:
+                    resumen.ok += 1
+                    seguidos = 0
+                else:
+                    resumen.fallos += 1
+                    seguidos += 1
+                    if seguidos >= MAX_FALLOS_SEGUIDOS:
+                        resumen.detenido = True
+                al_terminar(linea)
+
+        await asyncio.gather(*(trabajar() for _ in range(paralelo)))
+    return resumen
+
+
 async def correr(
     lote: Lote,
     ejecuciones: list[Ejecucion],
@@ -263,30 +316,7 @@ async def correr(
             mode=situacion.mode, style=situacion.style, condiciones=situacion.condiciones
         )
 
-    cola = deque(ejecuciones)
-    resumen = Resumen()
-    seguidos = 0
-    ruta.parent.mkdir(parents=True, exist_ok=True)
+    async def debatir(ejecucion: Ejecucion) -> dict:
+        return await _ejecutar(grafos[ejecucion.situacion], ejecucion, lote, entorno)
 
-    with ruta.open("a", encoding="utf-8", newline="\n") as archivo:
-
-        async def trabajar() -> None:
-            nonlocal seguidos
-            while cola and not resumen.detenido:
-                ejecucion = cola.popleft()
-                linea = await _ejecutar(grafos[ejecucion.situacion], ejecucion, lote, entorno)
-                archivo.write(json.dumps(linea, ensure_ascii=False) + "\n")
-                archivo.flush()
-                os.fsync(archivo.fileno())
-                if linea["estado"] == OK:
-                    resumen.ok += 1
-                    seguidos = 0
-                else:
-                    resumen.fallos += 1
-                    seguidos += 1
-                    if seguidos >= MAX_FALLOS_SEGUIDOS:
-                        resumen.detenido = True
-                al_terminar(linea)
-
-        await asyncio.gather(*(trabajar() for _ in range(paralelo)))
-    return resumen
+    return await correr_cola(ejecuciones, debatir, ruta, paralelo, al_terminar)

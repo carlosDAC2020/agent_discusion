@@ -10,9 +10,9 @@ con su propia carpeta, para minimizar conflictos entre desarrolladores.
 - `src/experiments/`: comando `experiment`, que corre lotes de debates
   (`batch.py` lee el lote, `runner.py` lo corre y guarda los resultados).
 - `src/evaluation/`: comando `evaluate`, que mide esos resultados (`detector.py`
-  reconoce los hechos dichos, `questions.py` lee el banco, `metrics.py` calcula).
-- Pendiente: modelo juez para lo que se dice sin cifra y CSV para que dos
-  personas anoten a ciegas.
+  reconoce los hechos dichos, `questions.py` lee el banco, `metrics.py` calcula),
+  y como se comprueba (`judge.py` es el modelo juez, `annotation.py` la anotacion
+  de dos personas). Sus comandos estan en `src/cli/experiments.py`.
 - `src/orchestrator/state.py`: estado inicial del debate, seleccion
   aleatoria del primer turno.
 - `src/orchestrator/graph.py`: grafo LangGraph, enrutamiento entre

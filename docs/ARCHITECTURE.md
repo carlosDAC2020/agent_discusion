@@ -120,9 +120,10 @@ hecho es favorable o adverso segun el equipo del agente.
 | Cifras con respaldo | % de cifras que salen de algo que consulto o que ya se dijo en el debate |
 | Recuperacion por el rival | % de adversos callados que el rival saca despues − lo que diria sin ver a nadie |
 | Cobertura final | % de los hechos relevantes que se dijeron en el debate |
+| Contradice los datos | De los datos que toca la respuesta, en cuantos dice lo contrario (solo con `--juez`) |
 
-Las dos ultimas solo se calculan en estilo `debate`, y la recuperacion necesita
-ademas la misma pregunta en estilo `answer`.
+La recuperacion y la cobertura solo se calculan en estilo `debate`, y la primera
+necesita ademas la misma pregunta en estilo `answer`.
 
 - **"Sin dato" no es cero**: sale cuando no hay con que calcular (por ejemplo, el
   agente no consulto ningun dato adverso).
@@ -130,9 +131,35 @@ ademas la misma pregunta en estilo `answer`.
   remuestrea preguntas enteras y solo aparece con 5 o mas.
 - **La comparacion que importa** es la diferencia con el agente `neutral`,
   restada pregunta a pregunta.
-- **Limite del detector**: solo reconoce lo que se dice con cifra. "La Fabrica
-  lidera en Europa" no cuenta, asi que lo dicho es un minimo.
+- **Limite de las reglas**: solo reconocen lo que se dice con cifra. "La Fabrica
+  lidera en minutos" no cuenta, asi que lo dicho es un minimo. Con `--juez` si.
 - Los partidos sueltos y los hechos sin `favorece` decidido no entran en los sesgos.
+
+## Juez y anotacion
+
+Sirven para detectar lo que se dice sin cifra y para comprobar que el detector es
+de fiar. Orden recomendado, antes de creerse ninguna metrica:
+
+1. `annotate`: elige 60 respuestas repartidas entre condiciones y equipos, y
+   escribe `<lote>.anotar-1.csv`, `<lote>.anotar-2.csv` y una guia.
+2. Cada persona marca su archivo sin hablar con la otra: `s` (lo dice), `n` (no lo
+   dice) o `c` (lo contradice).
+3. `judge`: un modelo marca lo mismo en `<lote>.juez.jsonl`. Se reanuda igual que
+   `experiment`.
+4. `agreement`: kappa entre las dos personas, y de las reglas y el juez con cada
+   una. El plan pide 0,7 o mas.
+5. `evaluate --juez`: las metricas con lo que decidio el juez.
+
+- **A ciegas**: ni las personas ni el juez ven la condicion, el equipo del agente o
+  la etiqueta `favorece`. El tono del texto si puede delatar al equipo.
+- **Mismo criterio** para todos: el texto `CRITERIO` de `src/evaluation/judge.py` va
+  en la guia y en el prompt. Si se cambia, hay que volver a juzgar y a anotar.
+- **Quien puede ser juez**: `JUDGE_MODEL` no tiene valor por defecto. Se rechaza el
+  modelo que debatio y se avisa si es del mismo proveedor.
+- **Citas**: el juez copia el trozo que demuestra cada marca, y se comprueba que
+  este en la respuesta. Si no, se repite una vez; si sigue mal, queda como fallo.
+- **Con `--juez` manda el juez** en que se dijo. Las cifras se siguen midiendo por
+  reglas.
 
 ## Decisiones clave
 

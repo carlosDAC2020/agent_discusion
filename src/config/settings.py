@@ -16,6 +16,10 @@ MODEL_PROVIDER = os.getenv("MODEL_PROVIDER", "google_genai:gemini-3.6-flash")
 # debate sin volverse incoherente.
 MODEL_TEMPERATURE = float(os.getenv("MODEL_TEMPERATURE", "0.9"))
 
+# Modelo que juzga las respuestas de un experimento (comando `judge`). No tiene
+# valor por defecto: tiene que ser distinto del que debate, y hay que elegirlo.
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "")
+
 # API key para la tool de busqueda web (Tavily, https://tavily.com - tier gratuito)
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
 
