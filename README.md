@@ -74,7 +74,7 @@ python main.py ask "¿Quien tiene mejor delantera esta temporada?"
 
 | Comando | Qué hace |
 |---|---|
-| `python main.py ask "<pregunta>"` | Una pregunta, un debate, termina. Flags: `--mode` (`mcp`\|`knowledge`), `--style` (`debate`\|`answer`), `--rounds`, `--export <archivo>`, `--publish-to` (`telegram`\|`reddit`). |
+| `python main.py ask "<pregunta>"` | Una pregunta, un debate, termina. Flags: `--mode` (`mcp`\|`knowledge`), `--style` (`debate`\|`answer`), `--rounds`, `--export <archivo>`, `--publish-to` (`telegram`\|`reddit`). Para experimentos: `--persona`, `--palabras`, `--evidencia-visible`, `--sin-web`, `--semilla` (ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#condiciones-del-debate)). |
 | `python main.py chat` | Modo interactivo, loop de preguntas hasta escribir `salir`. |
 | `python main.py listen` | Escucha un grupo de Telegram: cualquiera escribe `/debate <pregunta>` y dispara el debate solo, publicando la respuesta. Corre indefinidamente (Ctrl+C para salir). |
 | `python main.py sim` | Simulación 2.5D del bar en Pygame. Flags: `--debug`, `--demo-movement`, `--bdi` (comportamiento autónomo), `--dialogue` (debate real con voz). |
