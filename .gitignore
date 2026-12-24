@@ -11,4 +11,5 @@ venv/
 *.tmp
 *.log
 logs/
+resultados/
 .DS_Store

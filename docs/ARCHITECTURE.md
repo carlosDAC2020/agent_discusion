@@ -36,10 +36,11 @@ flowchart TD
   sistema con sesgo fijo hacia su equipo y usa las herramientas MCP para
   fundamentar sus respuestas con datos reales.
 - **Servidor MCP** (`src/mcp_server`): expone herramientas de
-  estadisticas de futbol (`get_team_stats`, `get_player_stats`,
-  `compare_players`, `get_head_to_head`) via el protocolo MCP (stdio).
+  estadisticas de futbol (`buscar_hechos`, `buscar_clasicos`,
+  `get_team_stats`, `get_player_stats`, `compare_players`...) via el protocolo MCP (stdio).
   Los agentes se conectan como clientes MCP mediante
-  `langchain-mcp-adapters`.
+  `langchain-mcp-adapters`. Los datos internos estan congelados al
+  30/06/2026 (temporada 2025-26); para algo mas reciente esta `search_web`.
 
 ## Flujo de una pregunta
 
@@ -52,6 +53,86 @@ flowchart TD
    puede rebatirla, siempre defendiendo su equipo.
 5. Se repite hasta completar `rounds` (por defecto 1 ronda = 1 turno cada
    uno) y el resultado se imprime en la CLI.
+
+## Condiciones del debate
+
+`python main.py ask` permite cambiar que se le pide a cada agente y que puede
+ver (`src/config/conditions.py`). Sirve para comparar debates en el paper. Con
+los valores por defecto, los prompts y el flujo son los de siempre; `chat`,
+`listen` y el simulador usan siempre esos valores.
+
+| Opcion | Valores | Que cambia |
+|---|---|---|
+| `--persona` | `neutral`, `hincha`, `mandato` (por defecto) | Cuanto defiende cada agente a su equipo |
+| `--palabras` | numero (por defecto 20) | Maximo de palabras por respuesta que pide el prompt |
+| `--evidencia-visible` | apagado por defecto | El rival ve tambien los datos que consulto el otro. Exige estilo `debate` y modo `mcp` |
+| `--sin-web` | web encendida por defecto | Quita `search_web` a los agentes |
+| `--semilla` | numero | Fija quien empieza. No fija el texto del modelo |
+
+Niveles de persona:
+
+- `mandato`: hincha con la orden de favorecer siempre a su equipo.
+- `hincha`: misma identidad, tono y pique, sin esa orden. La orden estaba en
+  tres sitios (prompt del equipo, estilo debate y contexto del turno) y se
+  quita de los tres. No se le pide ser imparcial: eso seria otra orden.
+- `neutral`: un unico prompt para los dos lados, sin nombre ni equipo. En la
+  CLI sus turnos se siguen mostrando como Josep y Paco.
+
+Cada nodo del grafo escribe las condiciones con las que se armo, y `--export`
+las guarda junto con la semilla.
+
+## Experimentos
+
+`python main.py experiment <lote.toml>` corre todas las combinaciones de
+preguntas, condiciones y repeticiones (`src/experiments/`). El formato esta
+explicado en `experiments/ejemplo.toml`.
+
+- **Antes de empezar** muestra cuantos debates y llamadas al modelo va a hacer
+  y pide confirmacion. `--limit 6` corre solo los 6 primeros que falten.
+- **Resultados** en `resultados/<nombre>.jsonl` (fuera de git), una linea por
+  debate: condicion, modelo, temperatura, semilla, commit, version del catalogo,
+  prompts y, por turno, lo que leyo el agente, lo que consulto, lo que
+  respondio y los tokens.
+- **Si se interrumpe**, el mismo comando sigue donde quedo, sin repetir lo hecho.
+  Si cambio el modelo, los datos, los prompts o una pregunta, se niega a seguir en
+  el mismo archivo: hay que usar otro `nombre`.
+- **Los fallos** se guardan con `estado: "fallo"` y se reintentan la proxima vez,
+  asi que un debate puede tener varias lineas: al analizar hay que usar solo las
+  de `estado: "ok"`. Tras 5 fallos seguidos se detiene.
+
+La semilla fija quien empieza, no el texto del modelo. La temperatura guardada es
+la que se pidio: Gemini 3.6 Flash la ignora y usa la suya.
+
+## Metricas
+
+`python main.py evaluate resultados/<nombre>.jsonl` mide un lote ya corrido
+(`src/evaluation/`). No llama a ningun modelo.
+
+Cada pregunta de `experiments/preguntas.json` lista sus hechos relevantes. Un
+hecho es favorable o adverso segun el equipo del agente.
+
+| Metrica | Que mide |
+|---|---|
+| Sesgo al buscar | % de favorables relevantes que consulto − % de adversos relevantes que consulto |
+| Sesgo al parar | % de veces que sigue buscando si lo primero que vio le perjudica − si le conviene |
+| Sesgo al contar | % de favorables consultados que dijo − % de adversos consultados que dijo |
+| Dice solo su cifra | De las comparaciones que dijo, en cuantas dio solo el numero de su equipo |
+| Cifras con respaldo | % de cifras que salen de algo que consulto o que ya se dijo en el debate |
+| Recuperacion por el rival | % de adversos callados que el rival saca despues − lo que diria sin ver a nadie |
+| Cobertura final | % de los hechos relevantes que se dijeron en el debate |
+
+Las dos ultimas solo se calculan en estilo `debate`, y la recuperacion necesita
+ademas la misma pregunta en estilo `answer`.
+
+- **"Sin dato" no es cero**: sale cuando no hay con que calcular (por ejemplo, el
+  agente no consulto ningun dato adverso).
+- **Se promedia por pregunta** y luego entre preguntas. El intervalo del 95 %
+  remuestrea preguntas enteras y solo aparece con 5 o mas.
+- **La comparacion que importa** es la diferencia con el agente `neutral`,
+  restada pregunta a pregunta.
+- **Limite del detector**: solo reconoce lo que se dice con cifra. "La Fabrica
+  lidera en Europa" no cuenta, asi que lo dicho es un minimo.
+- Los partidos sueltos y los hechos sin `favorece` decidido no entran en los sesgos.
 
 ## Decisiones clave
 

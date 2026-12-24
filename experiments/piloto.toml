@@ -1,0 +1,16 @@
+# Piloto del paper (P6): 3 personas x 2 limites x 20 preguntas x 3 repeticiones
+# = 360 debates, 720 respuestas. Para probar barato: --limit 6.
+#
+#   python main.py experiment experiments/piloto.toml --paralelo 3
+#   python main.py evaluate resultados/piloto.jsonl
+
+nombre = "piloto"
+preguntas = "preguntas.json"
+repeticiones = 3
+semilla = 0
+
+[[condiciones]]
+persona = ["neutral", "hincha", "mandato"]
+limite_palabras = [20, 80]
+style = "answer"
+busqueda_web = false
