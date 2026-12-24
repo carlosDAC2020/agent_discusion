@@ -23,7 +23,7 @@ class TestMCPServerTools(unittest.TestCase):
         # Caso canonico
         stats_bcn = get_team_stats("barcelona")
         self.assertEqual(stats_bcn["nombre"], "FC Barcelona")
-        self.assertEqual(stats_bcn["titulos_liga"], 27)
+        self.assertEqual(stats_bcn["titulos_liga"], 29)
         self.assertEqual(stats_bcn["titulos_champions"], 5)
         self.assertIn("temporada_actual", stats_bcn)
 
@@ -53,7 +53,7 @@ class TestMCPServerTools(unittest.TestCase):
         # Apodo "Lewy"
         lewy = get_player_stats("lewy")
         self.assertEqual(lewy["equipo"], "barcelona")
-        self.assertEqual(lewy["goles_temporada"], 24)
+        self.assertEqual(lewy["goles_temporada"], 19)
 
     def test_get_player_stats_not_found(self):
         res = get_player_stats("jugador_ficticio")
@@ -86,7 +86,7 @@ class TestMCPServerTools(unittest.TestCase):
     def test_get_head_to_head_summary(self):
         summary = get_head_to_head_summary()
         self.assertIn("partidos_totales", summary)
-        self.assertEqual(summary["partidos_totales"], 257)
+        self.assertEqual(summary["partidos_totales"], 264)
         self.assertIn("victorias_real_madrid", summary)
         self.assertIn("victorias_barcelona", summary)
 
@@ -96,7 +96,7 @@ class TestMCPServerTools(unittest.TestCase):
         self.assertEqual(trophies["titulos_champions"]["barcelona"], 5)
         self.assertEqual(trophies["titulos_champions"]["lider"], "Real Madrid")
 
-        self.assertEqual(trophies["copas_del_rey"]["barcelona"], 31)
+        self.assertEqual(trophies["copas_del_rey"]["barcelona"], 32)
         self.assertEqual(trophies["copas_del_rey"]["real_madrid"], 20)
         self.assertEqual(trophies["copas_del_rey"]["lider"], "FC Barcelona")
 

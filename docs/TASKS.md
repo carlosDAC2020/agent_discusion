@@ -28,16 +28,19 @@ con su propia carpeta, para minimizar conflictos entre desarrolladores.
 
 ## Dev 3 — Servidor MCP y datos (`src/mcp_server`)
 
-- `src/mcp_server/data.py`: fuente de datos (estadisticas ampliadas de equipos,
-  plantillas completas de 20 jugadores, historial detallado de clasicos y estado de bajas).
+- `src/mcp_server/data.py`: fuente de datos (equipos, 24 jugadores, historial de
+  clasicos y bajas). Temporada 2025-26 ya terminada, congelada al 30/06/2026 y con
+  la fuente de cada bloque.
+- `src/mcp_server/facts.py`: catalogo de hechos con `id`, para seguir que datos vio
+  y que datos dijo cada agente. Su etiqueta `favorece` nunca se muestra a un agente.
 - `src/mcp_server/server.py`: definicion de herramientas MCP:
-  - `get_team_stats(team: str)`: estadisticas, palmares y temporada actual.
+  - `get_team_stats(team: str)`: estadisticas, palmares y temporada 2025-26.
   - `get_player_stats(player_name: str)`: estadisticas individuales con soporte de alias/apodos.
   - `compare_players(player_a: str, player_b: str)`: comparativa cara a cara.
   - `get_head_to_head()`: ultimos 5 y 10 clasicos, balance historico y mayores goleadas.
   - `get_head_to_head_summary()`: resumen cuantitativo del historial oficial.
   - `get_trophies_comparison()`: comparativa directa de titulos oficiales entre ambos clubes.
-  - `get_injuries_or_squad_status(team: str)`: estado de la enfermeria y bajas.
+  - `get_injuries_or_squad_status(team: str)`: bajas al terminar la temporada 2025-26.
 
 
 ## Contrato entre partes (para trabajar en paralelo)

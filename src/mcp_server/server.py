@@ -13,6 +13,7 @@ from tavily import TavilyClient
 
 from src.config.settings import TAVILY_API_KEY
 from src.mcp_server.data import (
+    FECHA_CORTE,
     HEAD_TO_HEAD,
     INJURIES_AND_SQUAD_STATUS,
     PLAYER_STATS,
@@ -35,7 +36,7 @@ def get_team_stats(team: str) -> dict:
 
     Returns:
         Diccionario con titulos de liga, champions, copas del rey, estadio,
-        entrenador y datos de la temporada actual. Si no se encuentra, retorna un dict con 'error'.
+        entrenador y datos de la temporada 2025-26, ya terminada. Si no se encuentra, retorna un dict con 'error'.
     """
     key = resolve_team_key(team)
     if not key or key not in TEAM_STATS:
@@ -63,7 +64,7 @@ def get_player_stats(player_name: str) -> dict:
             "error": (
                 f"Jugador '{player_name}' no encontrado. "
                 f"Algunos disponibles: Lamine Yamal, Lewandowski, Raphinha, Pedri, "
-                f"Mbappe, Vinicius Jr, Bellingham, Valverde, Courtois, Cubarsi."
+                f"Mbappe, Vinicius Jr, Bellingham, Valverde, Courtois, Joan Garcia."
             )
         }
     return PLAYER_STATS[key]
@@ -130,44 +131,33 @@ def get_trophies_comparison() -> dict:
     barca = TEAM_STATS["barcelona"]
     madrid = TEAM_STATS["real_madrid"]
 
+    def comparar(campo: str) -> dict:
+        en_barca, en_madrid = barca[campo], madrid[campo]
+        if en_barca == en_madrid:
+            lider = "Empate"
+        else:
+            lider = "FC Barcelona" if en_barca > en_madrid else "Real Madrid"
+        return {"real_madrid": en_madrid, "barcelona": en_barca, "lider": lider}
+
     return {
-        "titulos_champions": {
-            "real_madrid": madrid["titulos_champions"],
-            "barcelona": barca["titulos_champions"],
-            "lider": "Real Madrid",
-        },
-        "titulos_liga": {
-            "real_madrid": madrid["titulos_liga"],
-            "barcelona": barca["titulos_liga"],
-            "lider": "Real Madrid",
-        },
-        "copas_del_rey": {
-            "barcelona": barca["copas_del_rey"],
-            "real_madrid": madrid["copas_del_rey"],
-            "lider": "FC Barcelona",
-        },
-        "supercopas_espana": {
-            "barcelona": barca["supercopas_espana"],
-            "real_madrid": madrid["supercopas_espana"],
-            "lider": "FC Barcelona",
-        },
-        "mundiales_clubes": {
-            "real_madrid": madrid["mundiales_clubes"],
-            "barcelona": barca["mundiales_clubes"],
-            "lider": "Real Madrid",
-        },
-        "titulos_totales_oficiales": {
-            "real_madrid": madrid["titulos_totales_oficiales"],
-            "barcelona": barca["titulos_totales_oficiales"],
-        },
-        "destacados_barcelona": barca.get("palmares_destacado", []),
-        "destacados_real_madrid": madrid.get("palmares_destacado", []),
+        "titulos_champions": comparar("titulos_champions"),
+        "titulos_liga": comparar("titulos_liga"),
+        "copas_del_rey": comparar("copas_del_rey"),
+        "supercopas_espana": comparar("supercopas_espana"),
+        "mundiales_clubes": comparar("mundiales_clubes"),
+        "titulos_totales_oficiales": comparar("titulos_totales_oficiales"),
+        "destacados_barcelona": barca["palmares_destacado"],
+        "destacados_real_madrid": madrid["palmares_destacado"],
+        "criterio_titulos": barca["criterio_titulos"],
+        "fecha_corte": FECHA_CORTE,
     }
 
 
 @mcp.tool()
 def get_injuries_or_squad_status(team: str) -> dict:
-    """Consulta el estado de la enfermeria, jugadores lesionados o bajas de un equipo.
+    """Consulta las bajas por lesion de un equipo al terminar la temporada 2025-26.
+
+    No es el estado de hoy: para bajas recientes usa search_web.
 
     Args:
         team: Nombre del equipo ('barcelona' o 'real_madrid').
