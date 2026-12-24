@@ -278,7 +278,7 @@ def get_trophies_comparison() -> dict:
 def get_injuries_or_squad_status(team: str) -> dict:
     """Consulta las bajas por lesion de un equipo al terminar la temporada 2025-26.
 
-    No es el estado de hoy: para bajas recientes usa search_web.
+    No es el estado de hoy.
 
     Args:
         team: Nombre del equipo ('barcelona' o 'real_madrid').
