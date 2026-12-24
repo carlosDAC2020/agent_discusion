@@ -127,3 +127,7 @@ Rama: `feature/carlos-agent-personality` · Label: `dev:carlos` `area:agent-pers
 - Dev responsable: `dev:harold`, `dev:jesus`, `dev:carlos`.
 - Area: `area:social`, `area:audio-video`, `area:agent-personality`.
 - Tipo: labels estandar de GitHub (`enhancement`, `bug`, `documentation`).
+
+## Fase 3 — Paper sobre omisión selectiva de evidencia
+
+Plan completo, PRs y dependencias en [`docs/PLAN_PAPER.md`](PLAN_PAPER.md).
