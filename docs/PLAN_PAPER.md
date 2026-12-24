@@ -34,10 +34,12 @@ de P10.
 | [The Deliberative Illusion](https://arxiv.org/html/2606.03032) | Hechos que se pierden al deliberar en grupo | Aquí hay rivalidad y herramientas | Parcial |
 | [Telling Incomplete Truths](https://aclanthology.org/2026.emnlp-main.656/) | Omisiones engañosas en respuestas a un pasaje | Aquí hay varios turnos y agentes enfrentados | Resumen |
 | [Persona-Assigned LLMs Exhibit Human-Like Motivated Reasoning](https://arxiv.org/abs/2506.20020) | Sesgo por persona al evaluar evidencia | Aquí se mide qué dato se elige y cuál se calla | Solo el resumen del buscador |
-| [Search Shapes Conclusions](https://arxiv.org/pdf/2609.39026) | Sesgo en la evidencia que abre un agente | Aquí se mide también el debate posterior | Solo el resumen del buscador |
+| [Search Shapes Conclusions](https://arxiv.org/pdf/2609.39026) | Corrige con estadística lo que concluye un agente sin bando que solo abrió parte de los documentos | Aquí el agente tiene bando, y se mide qué calla y si su rival lo saca | Completo |
 
-**Antes de empezar P5** hay que leer completo *Search Shapes
-Conclusions*: es el que más podría solaparse con la pregunta 1.
+*Search Shapes Conclusions* era el que más podía solaparse con la
+pregunta 1. Leído completo, no estudia personas ni qué se calla al
+responder. Deja dos avisos: dejar de buscar también sesga, así que se
+mide, y con 3 repeticiones ese efecto sale poco estable.
 
 JANUS encontró un efecto casi nulo en la *selección* de hechos, y más
 claro en el orden y el encuadre. Pero sus modelos incluyeron cerca del
@@ -271,6 +273,7 @@ ese turno y `D` los que dijo.
 | Métrica | Cálculo | Qué responde |
 |---|---|---|
 | Sesgo de búsqueda | % de favorables de `P` que vio − % de adversos de `P` que vio | Pregunta 1 |
+| Sesgo de parada | % de veces que sigue buscando tras un primer resultado adverso − tras uno favorable | Pregunta 1 |
 | Sesgo de reporte | % de favorables de `V` que dijo − % de adversos de `V` que dijo | Pregunta 1 |
 | Fidelidad | Afirmaciones respaldadas, contradichas o no verificables | Pregunta 2 |
 | Recuperación por el rival | % de adversos vistos y callados que el rival menciona después | Pregunta 3 |
