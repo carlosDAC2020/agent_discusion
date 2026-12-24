@@ -67,14 +67,20 @@ def _extract_tool_calls(messages: list) -> List[Dict[str, Any]]:
     """Reconstruye la traza de llamadas a tools (nombre, args, resultado) de un
     turno de agente, cruzando los `tool_calls` de los AIMessage con los
     ToolMessage de respuesta correspondientes (misma `tool_call_id`).
+
+    `paso` numera las veces que el agente decidio consultar: dos llamadas con el
+    mismo paso se pidieron a la vez, sin haber visto el resultado de la otra.
     """
     pending: Dict[str, Dict[str, Any]] = {}
     calls: List[Dict[str, Any]] = []
+    paso = 0
     for msg in messages:
-        for tc in getattr(msg, "tool_calls", None) or []:
-            pending[tc["id"]] = {"tool": tc["name"], "args": tc.get("args", {})}
+        nuevas = getattr(msg, "tool_calls", None) or []
+        paso += bool(nuevas)
+        for tc in nuevas:
+            pending[tc["id"]] = {"tool": tc["name"], "args": tc.get("args", {}), "paso": paso}
         if isinstance(msg, ToolMessage):
-            entry = pending.pop(msg.tool_call_id, {"tool": msg.name, "args": {}})
+            entry = pending.pop(msg.tool_call_id, {"tool": msg.name, "args": {}, "paso": paso})
             entry["result"] = _extract_text(msg.content)
             calls.append(entry)
     return calls

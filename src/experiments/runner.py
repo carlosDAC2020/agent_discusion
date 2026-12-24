@@ -110,17 +110,18 @@ def _configuracion(ejecucion: Ejecucion, entorno: Entorno) -> dict[str, Any]:
 # --- Leer y reanudar --------------------------------------------------------------
 
 
-def leer_resultados(ruta: Path) -> tuple[list[dict], bool]:
+def leer_resultados(ruta: Path, reparar: bool = True) -> tuple[list[dict], bool]:
     """Lee las lineas ya guardadas. Devuelve tambien si la ultima estaba cortada.
 
     Una ultima linea a medias (se corto mientras se escribia) se quita del
-    archivo: esa ejecucion cuenta como no hecha y se vuelve a correr. Una linea
+    archivo: esa ejecucion cuenta como no hecha y se vuelve a correr. Con
+    `reparar=False` solo se ignora, sin tocar el archivo. Una linea
     rota en cualquier otro sitio es un error, porque no la dejo este programa.
     """
     if not ruta.exists():
         return [], False
     completo, salto, resto = ruta.read_bytes().rpartition(b"\n")
-    if resto:
+    if resto and reparar:
         with ruta.open("r+b") as archivo:
             archivo.truncate(len(completo + salto))
 

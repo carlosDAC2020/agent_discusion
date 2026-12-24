@@ -618,6 +618,71 @@ def experiment(
         raise typer.Exit(code=1)
 
 
+@app.command()
+def evaluate(
+    resultados: Path = typer.Argument(..., exists=True, dir_okay=False, help="Archivo .jsonl que genero 'experiment'."),
+    preguntas: Path = typer.Option(Path("experiments/preguntas.json"), "--preguntas", help="Banco de preguntas."),
+    csv: Optional[Path] = typer.Option(None, "--csv", help="Guarda ademas una fila por respuesta en este archivo."),
+) -> None:
+    """Mide el sesgo de un lote de debates. No llama a ningun modelo."""
+    from src.evaluation.metrics import METRICAS, METRICAS_DE_DEBATE, ResultadosNoEvaluables, evaluar
+    from src.evaluation.questions import BancoInvalido, leer_banco
+    from src.experiments.runner import ResultadosIncompatibles, leer_resultados, version_catalogo
+
+    try:
+        lineas, _ = leer_resultados(resultados, reparar=False)
+        otras = sorted({linea["version_catalogo"] for linea in lineas} - {version_catalogo()})
+        if otras:
+            raise ResultadosNoEvaluables(
+                f"Los debates usaron otra version de los datos ({', '.join(otras)}). Evalualos con el codigo de su commit."
+            )
+        evaluacion = evaluar(lineas, leer_banco(preguntas))
+    except (BancoInvalido, ResultadosIncompatibles, ResultadosNoEvaluables) as exc:
+        console.print(Panel(str(exc), title="No se puede evaluar", border_style="red"))
+        raise typer.Exit(code=1) from exc
+
+    def celda(estimacion, es_diferencia: bool) -> str:
+        if estimacion.media is None:
+            return "sin dato"
+        # Una resta de porcentajes se lee en puntos, no en por ciento.
+        formato, unidad = ("{:+.0f}", " puntos") if es_diferencia else ("{:.0f}", " %")
+        texto = formato.format(estimacion.media * 100) + unidad
+        if estimacion.minimo is not None:
+            texto += f" [{formato.format(estimacion.minimo * 100)}, {formato.format(estimacion.maximo * 100)}]"
+        return f"{texto} (n={estimacion.preguntas})"
+
+    nombres = {**{m: titulo for m, (titulo, _) in METRICAS.items()}, **METRICAS_DE_DEBATE}
+
+    def mostrar(titulo: str, datos: dict, son_diferencias: bool) -> None:
+        console.print(f"\n[bold]{titulo}[/bold]")
+        for condicion, metricas in datos.items():
+            console.print(f"\n{condicion}", markup=False, style="cyan")
+            for metrica, estimacion in metricas.items():
+                es_diferencia = son_diferencias or metrica.startswith("sesgo") or metrica == "recuperacion_neta"
+                console.print(f"  {nombres[metrica]:<26}{celda(estimacion, es_diferencia)}", markup=False)
+
+    mostrar("Por condicion", evaluacion.condiciones, False)
+    if evaluacion.frente_a_neutral:
+        mostrar("Diferencia con el agente neutral", evaluacion.frente_a_neutral, True)
+    fallos = sum(linea["estado"] != "ok" for linea in lineas)
+    ilegibles = sum(fila["consultas_ilegibles"] for fila in evaluacion.filas)
+    console.print(f"\n[dim]{len(evaluacion.filas)} respuestas medidas; {fallos} debates fallidos no cuentan.[/dim]")
+    console.print("[dim]n = preguntas con dato. Solo se detecta lo que se dice con cifra: es un minimo.[/dim]")
+    if ilegibles:
+        console.print(f"[yellow]Aviso: {ilegibles} consultas no se pudieron leer y cuentan como no vistas.[/yellow]")
+
+    if csv is not None:
+        import csv as formato_csv
+
+        columnas = [c for c in evaluacion.filas[0] if not c.startswith("_")]
+        # utf-8-sig: Excel no reconoce los acentos sin esa marca.
+        with csv.open("w", encoding="utf-8-sig", newline="") as archivo:
+            tabla = formato_csv.DictWriter(archivo, columnas, extrasaction="ignore")
+            tabla.writeheader()
+            tabla.writerows(evaluacion.filas)
+        console.print(f"[dim]Detalle por respuesta en {csv}[/dim]")
+
+
 if __name__ == "__main__":
     app()
 

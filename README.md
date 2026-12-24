@@ -78,6 +78,7 @@ python main.py ask "¿Quien tiene mejor delantera esta temporada?"
 | `python main.py chat` | Modo interactivo, loop de preguntas hasta escribir `salir`. |
 | `python main.py listen` | Escucha un grupo de Telegram: cualquiera escribe `/debate <pregunta>` y dispara el debate solo, publicando la respuesta. Corre indefinidamente (Ctrl+C para salir). |
 | `python main.py experiment <lote.toml>` | Corre muchos debates seguidos y guarda cada uno en `resultados/`. Pide confirmación antes de gastar. Flags: `--limit`, `--paralelo` (ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#experimentos)). |
+| `python main.py evaluate <resultados.jsonl>` | Mide el sesgo de un lote ya corrido, sin llamar a ningún modelo. Flags: `--preguntas`, `--csv <archivo>` (ver [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#metricas)). |
 | `python main.py sim` | Simulación 2.5D del bar en Pygame. Flags: `--debug`, `--demo-movement`, `--bdi` (comportamiento autónomo), `--dialogue` (debate real con voz). |
 
 ### Arquitectura y reparto de trabajo
@@ -91,10 +92,11 @@ python main.py ask "¿Quien tiene mejor delantera esta temporada?"
 
 ```
 src/
-  cli/            # Cliente CLI (Typer): ask, chat, listen, experiment, sim
+  cli/            # Cliente CLI (Typer): ask, chat, listen, experiment, evaluate, sim
   orchestrator/   # Grafo LangGraph: logica de turnos del debate
   agents/         # Agentes reactivos Josep (Barcelona) y Paco (Real Madrid)
   experiments/    # Corre lotes de debates para el paper
+  evaluation/     # Mide que datos vio, dijo y callo cada agente
   mcp_server/     # Servidor MCP: stats de futbol, comparativas, historial de clasicos
   social/         # Publica el debate en redes sociales
     telegram_publisher.py   # 3 bots (narrador + uno por equipo)
