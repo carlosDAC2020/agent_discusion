@@ -139,6 +139,7 @@ def test_extract_tool_calls_pairs_ai_tool_calls_with_tool_messages():
         {
             "tool": "get_team_stats",
             "args": {"team": "barcelona"},
+            "paso": 1,
             "result": "{'titulos_liga': 27}",
         }
     ]
@@ -170,7 +171,7 @@ def test_make_node_attaches_tool_trace_to_message():
     new_msg = update["messages"][-1]
     assert new_msg["content"] == "Respuesta final"
     assert new_msg["tool_calls"] == [
-        {"tool": "get_team_stats", "args": {"team": "barcelona"}, "result": "datos"}
+        {"tool": "get_team_stats", "args": {"team": "barcelona"}, "paso": 1, "result": "datos"}
     ]
 
 
