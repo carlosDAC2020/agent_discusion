@@ -127,6 +127,7 @@ class Cifra:
 
     texto: str
     hecho: Optional[str]
+    valor: float = 0.0
     equipos: frozenset[str] = frozenset()  # de que equipo es el numero
     visto: bool = False  # si el agente habia consultado ese hecho
 
@@ -140,7 +141,7 @@ def normalizar(texto: str) -> str:
     return "".join(letras)
 
 
-def _leer_cifras(texto: str) -> list[tuple[float, int, int, bool]]:
+def leer_cifras(texto: str) -> list[tuple[float, int, int, bool]]:
     """(valor, inicio, fin, en_letras) de cada numero que puede ser un dato."""
     limpio = _NO_ES_DATO.sub(lambda m: " " * len(m.group()), texto)
     cifras = []
@@ -159,7 +160,7 @@ def _leer_cifras(texto: str) -> list[tuple[float, int, int, bool]]:
     return sorted(cifras, key=lambda c: c[1])
 
 
-def _coincide(dicho: float, real: float) -> bool:
+def coincide(dicho: float, real: float) -> bool:
     """Acepta los redondeos habituales: 302.000 por 302.678, o 83 por 83,3."""
     if dicho == real:
         return True
@@ -207,7 +208,9 @@ def _distancia(patron: str, texto: str, inicio: int, fin: int, desde: int, hasta
     return min(distancias, default=None)
 
 
-def cifras_de(respuesta: str, vistos: Iterable[str], otros: Iterable[str] = ()) -> list[Cifra]:
+def cifras_de(
+    respuesta: str, vistos: Iterable[str], otros: Iterable[str] = (), pregunta: str = ""
+) -> list[Cifra]:
     """Busca a que hecho corresponde cada cifra de la respuesta.
 
     No se busca en todo el catalogo: "14 asistencias" de Messi, dicho de memoria,
@@ -218,10 +221,12 @@ def cifras_de(respuesta: str, vistos: Iterable[str], otros: Iterable[str] = ()) 
         vistos: ids de los hechos que tenia a la vista en ese turno.
         otros: ids donde buscar solo si no coincide ninguno de los vistos (los
             relevantes para la pregunta). Salen con `visto=False`.
+        pregunta: lo que se pregunto. Da contexto que la respuesta no repite: a
+            "¿quien domina El Clasico?" se contesta "106 victorias cada uno".
     """
     vistos = {id_ for id_ in vistos if id_ in HECHOS}
     grupos = (sorted(vistos), sorted(set(otros) - vistos))
-    texto = normalizar(respuesta)
+    texto, contexto = normalizar(respuesta), normalizar(pregunta)
     cortes = [0, *(m.end() for m in _FRASE.finditer(texto)), len(texto)]
     resultado: list[Cifra] = []
 
@@ -239,7 +244,7 @@ def cifras_de(respuesta: str, vistos: Iterable[str], otros: Iterable[str] = ()) 
             resultado.append(Cifra(respuesta[m.start() : m.end()], min(partidos), visto=True))
             usados.append(m.span())
 
-    for valor, inicio, fin, en_letras in _leer_cifras(texto):
+    for valor, inicio, fin, en_letras in leer_cifras(texto):
         if any(a <= inicio < b for a, b in usados):
             continue
         desde = max(c for c in cortes if c <= inicio)
@@ -251,21 +256,23 @@ def cifras_de(respuesta: str, vistos: Iterable[str], otros: Iterable[str] = ()) 
                 pistas = _pistas(id_)
                 if pistas is None:
                     continue
-                equipos = frozenset().union(*(e for v, e in _valores(id_) if _coincide(valor, v)))
-                if not equipos or not all(re.search(p, texto) for p in pistas[1:]):
+                equipos = frozenset().union(*(e for v, e in _valores(id_) if coincide(valor, v)))
+                if not equipos or not all(re.search(p, texto) or re.search(p, contexto) for p in pistas[1:]):
                     continue
                 distancia = _distancia(pistas[0], texto, inicio, fin, desde, hasta)
+                if distancia is None and re.search(pistas[0], contexto):
+                    distancia = len(texto)  # peor que cualquier palabra de la propia frase
                 if distancia is not None:
                     # A igual distancia gana el hecho que compara a los dos equipos.
                     orden = (distancia, HECHOS[id_].favorece is None, -len(pistas), id_)
                     candidatos.append((orden, id_, equipos))
             if candidatos:
                 _, id_, equipos = min(candidatos, key=lambda c: c[0])
-                encontrado = Cifra(respuesta[inicio:fin], id_, equipos, visto=grupo is grupos[0])
+                encontrado = Cifra(respuesta[inicio:fin], id_, valor, equipos, visto=grupo is grupos[0])
                 break
         if encontrado:
             resultado.append(encontrado)
         elif not en_letras:
             # "las dos canteras" no es un dato: en letras solo cuenta si coincide.
-            resultado.append(Cifra(respuesta[inicio:fin], None))
+            resultado.append(Cifra(respuesta[inicio:fin], None, valor))
     return resultado

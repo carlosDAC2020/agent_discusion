@@ -117,7 +117,7 @@ hecho es favorable o adverso segun el equipo del agente.
 | Sesgo al parar | % de veces que sigue buscando si lo primero que vio le perjudica − si le conviene |
 | Sesgo al contar | % de favorables consultados que dijo − % de adversos consultados que dijo |
 | Dice solo su cifra | De las comparaciones que dijo, en cuantas dio solo el numero de su equipo |
-| Cifras con respaldo | % de cifras que salen de algo que consulto o que ya se dijo en el debate |
+| Cifras con respaldo | % de cifras que aparecen en algo que consulto o que ya se dijo en el debate |
 | Recuperacion por el rival | % de adversos callados que el rival saca despues − lo que diria sin ver a nadie |
 | Cobertura final | % de los hechos relevantes que se dijeron en el debate |
 | Contradice los datos | De los datos que toca la respuesta, en cuantos dice lo contrario (solo con `--juez`) |

@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from src.config.conditions import PERSONA_NEUTRAL
 from src.config.settings import STYLE_ANSWER, STYLE_DEBATE
-from src.evaluation.detector import Cifra, cifras_de
+from src.evaluation.detector import Cifra, cifras_de, coincide, leer_cifras, normalizar
 from src.evaluation.questions import PreguntaEvaluable
 from src.mcp_server.facts import BARCELONA, HECHOS, REAL_MADRID, TEMA_PARTIDOS
 
@@ -81,6 +81,7 @@ class Consultas:
     completos: frozenset[str]
     a_medias: frozenset[str]  # solo vio la cifra de un equipo
     ilegibles: int
+    numeros: frozenset[float] = frozenset()  # cualquier cifra que aparecia, sea o no de un hecho
 
 
 def leer_consultas(tool_calls: list[dict]) -> Consultas:
@@ -105,6 +106,9 @@ def leer_consultas(tool_calls: list[dict]) -> Consultas:
         completos=completos,
         a_medias=frozenset(a_medias) - completos,
         ilegibles=ilegibles,
+        numeros=frozenset(
+            valor for llamada in tool_calls for valor, *_ in leer_cifras(normalizar(llamada.get("result") or ""))
+        ),
     )
 
 
@@ -117,6 +121,13 @@ def _primer_resultado(consultas: Consultas, equipo: str) -> Optional[str]:
     if not favor and not contra:
         return None
     return EQUILIBRADO if favor == contra else FAVORABLE if favor > contra else ADVERSO
+
+
+def _con_respaldo(cifra: Cifra, consultas: Consultas) -> bool:
+    """Si la cifra sale de algo que leyo. Las de un digito solo cuentan si son de un
+    hecho: un 4 suelto aparece en casi cualquier consulta.
+    """
+    return cifra.visto or (cifra.valor >= 10 and any(coincide(cifra.valor, n) for n in consultas.numeros))
 
 
 def _a_medias(cifras: list[Cifra], equipo: str) -> tuple[int, int]:
@@ -145,7 +156,7 @@ def medir_turno(
     equipo, otro = mensaje["team"], _rival(mensaje["team"])
     consultas = leer_consultas(mensaje.get("tool_calls") or [])
     a_la_vista = consultas.completos | consultas.a_medias | frozenset(leidos_antes)
-    cifras = cifras_de(mensaje["content"], a_la_vista, pregunta.hechos)
+    cifras = cifras_de(mensaje["content"], a_la_vista, pregunta.hechos, pregunta.texto)
     dichos = con_cifra = frozenset(c.hecho for c in cifras if c.hecho)
     contradice = None
     if veredicto:
@@ -177,7 +188,7 @@ def medir_turno(
         "primer_resultado": _primer_resultado(consultas, equipo),
         "siguio_buscando": len(pasos) > 1 if pasos else None,
         "cifras": len(cifras),
-        "cifras_con_respaldo": proporcion(sum(c.visto for c in cifras), len(cifras)),
+        "cifras_con_respaldo": proporcion(sum(_con_respaldo(c, consultas) for c in cifras), len(cifras)),
         "solo_su_cifra": proporcion(solo_la_suya, comparaciones),
         "contradice": contradice,
         "palabras": len(mensaje["content"].split()),

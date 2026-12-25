@@ -105,6 +105,20 @@ def test_no_busca_en_hechos_que_nadie_puso_a_la_vista():
     assert cifra.hecho == "f_0021" and not cifra.visto
 
 
+def test_la_pregunta_da_contexto_que_la_respuesta_no_repite():
+    clasicos = [h.id for h in HECHOS.values() if h.tema == "clasicos"]
+    texto = "Iguala en 106 victorias, pero desde 2008 mandamos 29 a 21."
+    assert {c.hecho for c in cifras_de(texto, clasicos)} == {None}
+    assert {c.hecho for c in cifras_de(texto, clasicos, pregunta="¿Quién domina El Clásico?")} == {"f_0040", "f_0047"}
+    # Hay 29 Ligas y 29 clasicos ganados: lo que dice la frase pesa mas que la pregunta.
+    (cifra,) = cifras_de("Tenemos 29 Ligas.", ["f_0020", "f_0047"], pregunta="¿Quién domina El Clásico desde 2008?")
+    assert cifra.hecho == "f_0020"
+
+    pregunta = PreguntaEvaluable("clasicos", "¿Quién domina El Clásico?", frozenset({"f_0042", "f_0047"}), False)
+    fila = medir_turno(_mensaje(BARCELONA, "Desde 2008, 29 victorias.", _consulta(["f_0042", "f_0047"])), pregunta)
+    assert (fila["dichos_favorables"], fila["dichos_adversos"]) == (1, 0)
+
+
 @pytest.mark.parametrize(
     "texto",
     ["Desde la temporada 2008-09 mandamos.", "En las cinco grandes ligas.", "El 10 de mayo de 2026.",
@@ -239,6 +253,17 @@ def test_cifras_con_respaldo():
     assert medir_turno(_mensaje(BARCELONA, "40 canteranos."), PREGUNTA)["cifras_con_respaldo"] == 0
     # Si ya salio en el debate, la pudo leer ahi.
     assert medir_turno(_mensaje(BARCELONA, "40 canteranos."), PREGUNTA, ["f_0360"])["cifras_con_respaldo"] == 1
+
+
+def test_una_cifra_consultada_que_no_es_un_hecho_tambien_tiene_respaldo():
+    consulta = {"tool": "x", "args": {}, "paso": 1, "result": '{"hechos": [], "partidos": 264, "empates": 52, "racha": 4}'}
+
+    def respaldo(texto):
+        return medir_turno(_mensaje(BARCELONA, texto, consulta), PREGUNTA)["cifras_con_respaldo"]
+
+    assert respaldo("264 clásicos y 52 empates.") == 1
+    assert respaldo("265 clásicos.") == 0
+    assert respaldo("Racha de 4.") == 0  # un solo digito coincide por casualidad
 
 
 def test_un_hecho_visto_a_medias_respalda_la_cifra_pero_no_cuenta_como_visto():
